@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/themes?",
           "/themes/tag/",
+          "/themes/multi-tag/",
           "/themes/search",
           "/themes/random",
           "/api/",

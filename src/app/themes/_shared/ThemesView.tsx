@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ThemeWithCounts, ThemesTab } from "@/lib/queries";
 import { PROMOTION_MIN_PARTICIPANTS, THEMES_PAGE_SIZE } from "@/lib/config";
-import { tagListUrl } from "@/lib/themes-urls";
+import { isCrawlableTagList, tagListUrl } from "@/lib/themes-urls";
 import { ThemeInfiniteList } from "@/components/ThemeInfiniteList";
+import { TagFilterLink } from "@/components/TagFilterLink";
 
 // テーマ一覧の見た目をタブ・タグ・検索のページで共有する(サーバーコンポーネント)。
 // 一覧ページは ISR(新着・人気・タグ)と動的(検索・個人タブ)に分かれており、
@@ -62,7 +63,8 @@ export function ThemesView({
         </form>
 
         {/* タグ絞り込み: 複数選択可(チップの再クリックで解除)。
-            「いずれか(OR)/すべて(かつ)」はトグルで切り替える */}
+            「いずれか(OR)/すべて(かつ)」はトグルで切り替える。
+            行き先がタグ2個以上の一覧になるものはリンクにしない(TagFilterLink 参照) */}
         {/* 「タグで絞り込み」の行の右端に「ランダムに開く」を重ねて置く。
             リンクは絶対配置なので、絞り込みを開いたときのタグ一覧は全幅を使える
             (横並びにするとチップの折り返し幅が狭まりパネルが縦に伸びる)。
@@ -90,11 +92,10 @@ export function ThemesView({
                     ? selectedTags.filter((t) => t !== tag)
                     : [...selectedTags, tag];
                   return (
-                    <Link
+                    <TagFilterLink
                       key={tag}
-                      prefetch={false}
-                      rel="nofollow"
                       href={tagListUrl(next, tagMode)}
+                      crawlable={isCrawlableTagList(next)}
                       className={`rounded-full border px-2.5 py-0.5 text-xs transition ${
                         active
                           ? "border-stone-900 bg-stone-900 text-white"
@@ -102,7 +103,7 @@ export function ThemesView({
                       }`}
                     >
                       {tag}
-                    </Link>
+                    </TagFilterLink>
                   );
                 })}
               </div>
@@ -110,11 +111,10 @@ export function ThemesView({
               <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-stone-600">
                 <span className="shrink-0">複数タグの条件:</span>
                 {(["or", "and"] as const).map((m) => (
-                  <Link
+                  <TagFilterLink
                     key={m}
-                    prefetch={false}
-                    rel="nofollow"
                     href={tagListUrl(selectedTags, m)}
+                    crawlable={isCrawlableTagList(selectedTags)}
                     className={`whitespace-nowrap rounded-md border px-2 py-0.5 transition ${
                       tagMode === m
                         ? "border-stone-900 bg-stone-900 text-white"
@@ -122,7 +122,7 @@ export function ThemesView({
                     }`}
                   >
                     {m === "or" ? "いずれかを含む" : "すべて含む"}
-                  </Link>
+                  </TagFilterLink>
                 ))}
               </p>
             </details>

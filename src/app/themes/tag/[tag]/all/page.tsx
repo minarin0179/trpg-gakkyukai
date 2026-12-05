@@ -20,7 +20,9 @@ export async function generateMetadata({
 
 export default async function TagAllThemesPage({ params }: PageProps<"/themes/tag/[tag]/all">) {
   const tags = parseTagParam((await params).tag);
-  if (tags.length === 0) notFound();
+  // タグ2個以上は proxy が動的ページ(/themes/multi-tag)へ rewrite するのでここには来ない。
+  // proxy を経ずに来た場合も、組み合わせを ISR に書き込まないよう DB を引かずに 404 にする
+  if (tags.length !== 1) notFound();
   const [tagVocabulary, items] = await Promise.all([
     getTagVocabulary(),
     listThemesForTab("fresh", null, 0, undefined, undefined, tags.join(","), "and"),

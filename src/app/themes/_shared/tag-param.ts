@@ -1,13 +1,9 @@
-import { parseTagFilter } from "@/lib/queries";
+import { canonicalTags, parseTagSegment } from "@/lib/themes-urls";
 
-// /themes/tag/[tag] のパラメータ(カンマ区切り、URL エンコード済み)をタグ配列にする。
-// page.tsx は決まった名前以外を export できないので、2つのタグページで共有するここに置く
+// /themes/tag/[tag] と /themes/multi-tag/[tag] のパラメータ(カンマ区切り、
+// URL エンコード済み)を正規化したタグ配列にする。proxy が正規の形へリダイレクト
+// 済みなので通常は並び替えても変わらないが、proxy を通らない経路でも同じ解釈にする。
+// page.tsx は決まった名前以外を export できないので、タグページで共有するここに置く
 export function parseTagParam(raw: string): string[] {
-  let decoded = raw;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    // 壊れたパーセントエンコードはそのまま扱う(該当タグなしになるだけ)
-  }
-  return parseTagFilter(decoded.slice(0, 200));
+  return canonicalTags(parseTagSegment(raw));
 }

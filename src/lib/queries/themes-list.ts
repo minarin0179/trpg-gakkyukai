@@ -336,6 +336,19 @@ export function parseTagFilter(tagFilter?: string): string[] {
     .slice(0, TAGS_PER_THEME);
 }
 
+// 指定タグがすべて、どこかのアクティブテーマに付いているか。タグ2個以上の動的一覧で、
+// 語彙(上位のみ)に無いタグが混ざっていたときだけ呼ぶ確認用(存在しないタグの組み合わせを
+// 一覧クエリの前に 404 にして、総当たりのコストを小さくする)
+export async function tagsExist(tags: string[]): Promise<boolean> {
+  if (tags.length === 0) return false;
+  const [row] = await db
+    .select({ n: countDistinct(themeTags.tag) })
+    .from(themeTags)
+    .innerJoin(themes, and(eq(themes.id, themeTags.themeId), eq(themes.status, "active")))
+    .where(inArray(themeTags.tag, tags));
+  return (row?.n ?? 0) === new Set(tags).size;
+}
+
 // タブに応じてページを取得し、参加者ごとの付加情報を合成して返す。
 export async function listThemesForTab(
   tab: ThemesTab,
