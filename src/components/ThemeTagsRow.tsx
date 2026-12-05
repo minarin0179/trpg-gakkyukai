@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { addThemeTagAction } from "@/app/actions/themes";
 import { TagSelector } from "@/components/TagSelector";
 import { TagReportButton } from "@/components/TagReportButton";
 import { TAGS_PER_THEME } from "@/lib/config";
+import { tagListUrl } from "@/lib/themes-urls";
+import { TagFilterButton } from "@/components/TagFilterButton";
 
 // テーマページのタグ行(チップ表示+追加+通報)。
 // ページ本体はISRキャッシュのため、追加後の表示はサーバー再取得に頼らず
@@ -54,15 +55,13 @@ export function ThemeTagsRow({
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
       {tags.map(({ tag }) => (
-        <Link
+        <TagFilterButton
           key={tag}
-          prefetch={false}
-          href={`/themes/tag/${encodeURIComponent(tag)}`}
-          rel="nofollow"
+          href={tagListUrl([tag], "or")}
           className="rounded-full border border-stone-300 bg-stone-50 px-2 py-0.5 text-xs text-stone-600 hover:border-stone-500 hover:text-stone-800"
         >
           {tag}
-        </Link>
+        </TagFilterButton>
       ))}
       {tags.length < TAGS_PER_THEME && !open && (
         <button
