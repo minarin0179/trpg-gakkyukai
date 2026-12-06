@@ -16,7 +16,7 @@ export function SafeFilterSwitch() {
       <Link
         href="/about#safe-filter"
         className="underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
-        title="自動チェックで攻撃的・不快と判定された投稿を表示しない設定(この端末だけ)"
+        title="サイトのルールに反するおそれがあると自動チェックで判定された投稿を表示しない設定(この端末だけ)"
       >
         セーフフィルター
       </Link>
