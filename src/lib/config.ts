@@ -122,6 +122,9 @@ export const RATE_LIMITS = {
   // 費用の乱用防止が目的で、意見投稿の上限(IP側100件)より十分緩くしてある。
   // 超えたら投稿も断る(判定なしで通すと、上限を使い切って判定を飛ばせるため)
   moderation_check: { max: 300, windowMs: DAY_MS },
+  // テーマ提案フォームの「AIで最初の意見を生成」(OpenAI への問い合わせ、IP単位)。
+  // テーマの提案は1日3件までなので、書き直しながら何度か試しても足りる回数にしてある
+  seed_generate_ip: { max: 30, windowMs: DAY_MS },
   // 管理画面のログイン試行(IP単位)。鍵の総当たりを止めるのが目的で、
   // 運営自身の打ち直しには十分足りる回数にしてある
   admin_login: { max: 20, windowMs: DAY_MS },

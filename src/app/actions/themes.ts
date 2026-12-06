@@ -16,6 +16,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { findContentViolation } from "@/lib/content-filter";
 import { moderateStatement, moderateTag, moderateTheme, toModerationStatus, type Verdict } from "@/lib/moderation";
 import { normalizeTag } from "@/lib/tags";
+import { generateSeeds } from "@/lib/seed-generation";
 import { isThemeId } from "@/lib/validate";
 import { getNextThemeSuggestion, type OtherTheme } from "@/lib/queries";
 import { postNewThemeById } from "@/lib/x-new-themes";
@@ -44,6 +45,29 @@ async function similarThemesByVec(vec: number[]): Promise<{ id: string; title: s
   return near
     .filter((r) => Number(r.sim) >= THEME_SIMILAR_THRESHOLD)
     .map(({ id, title }) => ({ id, title }));
+}
+
+// テーマ提案フォームの「AIで最初の意見を生成」。結果は下書きとして入力欄に入るだけで、
+// 投稿時にはほかの初期意見と同じく自動チェックにかかる。
+// 費用の乱用はIP単位の上限で抑える。出力は意見の配列に固定しているので、汎用のAIとしては使えない
+export async function generateSeedsAction(
+  rawTitle: string,
+  rawDescription: string,
+): Promise<{ lines: string[] } | { error: string }> {
+  const title = String(rawTitle ?? "").trim();
+  const description = String(rawDescription ?? "").trim();
+  if (!title) return { error: "先にテーマ(問い)を入力してください" };
+  if (title.length > THEME_TITLE_MAX || description.length > THEME_DESCRIPTION_MAX) {
+    return { error: "テーマか説明が長すぎます" };
+  }
+  const rate = await checkAndRecordRate("seed_generate_ip", await ipActor());
+  if (!rate.ok) return { error: "この回線からの生成が多すぎます。時間を置いてから試してください" };
+  const lines = await generateSeeds({ title, description }, STATEMENT_MAX);
+  if (!lines) return { error: "生成に失敗しました。時間を置いて試してください" };
+  if (lines.length === 0) {
+    return { error: "うまく生成できませんでした。もう一度試すか、手で書いてみてください" };
+  }
+  return { lines };
 }
 
 // テーマ提案フォームの入力中に呼ばれるライブチェック。
