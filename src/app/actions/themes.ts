@@ -13,6 +13,7 @@ import { checkAndRecordRate } from "@/lib/rate-limit";
 import { embedTexts } from "@/lib/embedding";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { findContentViolation } from "@/lib/content-filter";
+import { moderateStatement, moderateTheme, toModerationStatus, type Verdict } from "@/lib/moderation";
 import { normalizeTag } from "@/lib/tags";
 import { isThemeId } from "@/lib/validate";
 import { getNextThemeSuggestion, type OtherTheme } from "@/lib/queries";
@@ -66,6 +67,8 @@ export async function createThemeAction(
   const description = String(formData.get("description") ?? "").trim();
   const seedsRaw = String(formData.get("seeds") ?? "").trim();
   const turnstileToken = formData.get("cf-turnstile-response");
+  // 自動チェックの警告を見たうえで「このまま公開する」を選んだ再送信
+  const acknowledged = formData.get("acknowledged") === "1";
 
   if (title.length < 5 || title.length > THEME_TITLE_MAX) {
     return { error: `タイトルは5〜${THEME_TITLE_MAX}文字で入力してください` };
@@ -109,6 +112,39 @@ export async function createThemeAction(
     return { error: "同じタイトルのテーマがすでにあります。検索して参加してみてください" };
   }
 
+  // 自動チェック(テーマ本体と最初の意見を並列に)。提案の上限より前に置き、
+  // 警告で書き直すたびに1日3件の枠を消費させない。チェックできなかったものは
+  // 「未判定」として通す(公開は止めない)
+  const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
+  const [themeVerdict, ...seedVerdicts]: (Verdict | null)[] = checkRate.ok
+    ? await Promise.all([
+        moderateTheme({ title, description }),
+        ...seeds.map((text) => moderateStatement({ title, description }, text)),
+      ])
+    : [null, ...seeds.map(() => null)];
+  const parts = [
+    { where: "タイトル・説明", verdict: themeVerdict },
+    ...seedVerdicts.map((verdict, i) => ({ where: `最初の意見の${i + 1}つ目`, verdict })),
+  ];
+  const blocked = parts.filter((p) => p.verdict?.verdict === "block");
+  if (blocked.length > 0) {
+    return {
+      error:
+        "次の部分は投稿できません: " +
+        blocked.map((p) => `${p.where}(「${p.verdict!.reasons.join("」「")}」の可能性)`).join("、") +
+        "。書き直してください",
+    };
+  }
+  const flagged = parts.filter((p) => p.verdict?.verdict === "filter");
+  if (flagged.length > 0 && !acknowledged) {
+    return { warning: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict!.reasons })) } };
+  }
+  const moderationColumns = (v: Verdict | null) => ({
+    moderation: toModerationStatus(v),
+    moderationReasons: v && v.verdict !== "ok" ? v.reasons : null,
+    moderatedAt: v ? new Date() : null,
+  });
+
   const participantId = await getOrCreateParticipantId();
   // cookieを消しても IP 側の制限が残るよう、両方で数える
   for (const actor of [actorHash(participantId), await ipActor()]) {
@@ -133,9 +169,12 @@ export async function createThemeAction(
     description,
     proposerHash: actorHash(participantId),
     embedding: titleVec, // 取得失敗時はnull(以後の類似検出の対象から外れるだけ)
+    ...moderationColumns(themeVerdict),
   });
   // 1行ずつではなく一括INSERTにする。往復回数を減らす(DBとは1クエリ=1往復)
-  await db.insert(statements).values(seeds.map((text) => ({ themeId: id, text, participantId })));
+  await db.insert(statements).values(
+    seeds.map((text, i) => ({ themeId: id, text, participantId, ...moderationColumns(seedVerdicts[i]) })),
+  );
 
   // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存。
   // 不正なタグは黙って捨てる(テーマ公開自体は止めない)
@@ -166,8 +205,9 @@ export async function createThemeAction(
   revalidateThemeLists();
 
   // X への新規テーマ告知。応答(リダイレクト)を待たせないよう after で送る。
-  // 失敗分は日次 cron が拾い直す(lib/x-new-themes.ts)
-  after(() => postNewThemeById(id));
+  // 失敗分は日次 cron が拾い直す(lib/x-new-themes.ts)。
+  // 告知するのは自動チェックで問題なしと判定できたテーマだけ(未判定は判定後に cron が拾う)
+  if (themeVerdict?.verdict === "ok") after(() => postNewThemeById(id));
 
   redirect(`/t/${id}`);
 }

@@ -47,7 +47,8 @@ const STEPS = [
 
 export default async function HomePage() {
   const { main, fresh } = await listThemes();
-  const featured = [...main, ...fresh].slice(0, 3);
+  // おすすめ枠なので、セーフフィルターの対象は設定に関わらず載せない
+  const featured = [...main, ...fresh].filter((t) => !t.filtered).slice(0, 3);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-28 py-8 sm:gap-36">
@@ -142,7 +143,7 @@ export default async function HomePage() {
         </ol>
         <div className="mt-4 rounded-lg border border-dashed border-stone-500 p-4 text-sm leading-relaxed text-stone-700">
           <strong className="text-stone-800">議題を立てたい人へ:</strong>{" "}
-          テーマの提案も登録不要です。審査はなく即時公開され、まず
+          テーマの提案も登録不要です。人による審査はなく即時公開され(ルールに照らした自動チェックのみ)、まず
           <Link href="/themes" className="underline">
             新着タブ
           </Link>

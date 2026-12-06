@@ -8,8 +8,10 @@ import type { OtherTheme } from "@/lib/queries";
 import { ReportButton } from "./ReportButton";
 import { usePersonalization } from "./ThemePersonalization";
 import { weightedShuffle } from "@/lib/weighted-shuffle";
+import { useSafeFilter } from "@/lib/safe-filter";
 
-type Statement = { id: number; text: string };
+// filtered: セーフフィルターの対象。フィルターがオンの人のデッキには出さない
+type Statement = { id: number; text: string; filtered?: boolean };
 
 // 投票デッキ。テーマの全意見を受け取り、自分が未投票のぶんを(個人化の読み込み完了時に
 // 一度だけ)priority重み付き抽選で並べて順に出す(計算前のテーマは一様ランダム)。
@@ -24,6 +26,7 @@ export function VoteDeck({
   priorities?: Record<string, number> | null;
 }) {
   const { votes, loaded, setVote } = usePersonalization();
+  const safeFilter = useSafeFilter();
   const total = statements.length;
 
   const [index, setIndex] = useState(0);
@@ -32,19 +35,19 @@ export function VoteDeck({
   const [pending, startTransition] = useTransition();
 
   // 個人化の読み込み完了時に、未投票の意見をスナップショット＋シャッフルして固定する。
-  // 依存は loaded だけにする。以後 votes(自分の投票)が増えても並べ直さず、
-  // 表示中のカードが入れ替わらないようにするため(意図的な依存の省略)。
+  // 依存は loaded とセーフフィルターの設定だけにする。以後 votes(自分の投票)が増えても
+  // 並べ直さず、表示中のカードが入れ替わらないようにするため(意図的な依存の省略)。
   // weightedShuffle は Math.random を使うが、サーバー側では loaded=false なので走らない。
   const deck = useMemo(
     () =>
       loaded
         ? weightedShuffle(
-            statements.filter((s) => !(s.id in votes)),
+            statements.filter((s) => !(s.id in votes) && !(safeFilter && s.filtered)),
             priorities,
           )
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [loaded],
+    [loaded, safeFilter],
   );
 
   function scrollToPost() {

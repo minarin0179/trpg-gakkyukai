@@ -84,6 +84,10 @@ export function ThemeCard({
           <span suppressHydrationWarning>
             {formatRelativeDate(theme.createdAt)}
           </span>
+          {theme.filtered && (
+            // セーフフィルターをオフにしている人にだけ見える(オンなら一覧から除かれる)
+            <span className="ml-1 text-amber-700">· フィルター対象</span>
+          )}
           {showMap ? (
             <span className="ml-1 text-emerald-700">· 意見マップあり</span>
           ) : showMapPending ? (

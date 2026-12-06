@@ -41,6 +41,9 @@ export type ThemeWithCounts = {
   unansweredCount?: number; // 自分がまだ投票していない意見の数
   participated?: boolean; // 自分がこのテーマで1件以上投票したか
   hasMap?: boolean; // 意見マップ(status ok)が生成済みか
+  // 自動チェックでセーフフィルターの対象になったテーマか。表示するかは利用者の設定で
+  // クライアントが決める(一覧はキャッシュで全員共通のため)
+  filtered?: boolean;
 };
 
 // テーマ一覧の集計は、votesとstatementsを同時にJOINすると「投票数×意見数」の
@@ -77,6 +80,7 @@ const themeColumns = {
   createdAt: themes.createdAt,
   voterCount: voterCountSubquery,
   statementCount: visibleStatementCountSubquery,
+  filtered: sql<boolean>`(themes.moderation = 'filtered')`,
 };
 
 export async function listThemes(): Promise<{

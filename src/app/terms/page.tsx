@@ -53,8 +53,10 @@ export default function TermsPage() {
       <section>
         <h2 className={H}>4. 禁止事項と削除</h2>
         <p className={P}>
-          次に該当する投稿は、通報を受けて確認のうえ削除します(事前審査は行いません)。
-          詳しい線引きは
+          次に該当する投稿は、通報を受けて確認のうえ削除します(人による事前審査は行いません)。
+          また投稿時には、これらの基準に照らした自動チェックを行い、その結果に応じて投稿を
+          受け付けない、または警告のうえセーフフィルター(利用者が表示・非表示を選べる機能)の
+          対象とすることがあります。詳しい線引きは
           <Link href="/about" className="underline">
             ルールと仕組み
           </Link>
@@ -103,6 +105,7 @@ export default function TermsPage() {
         <h2 className={H}>改定履歴</h2>
         <ul className={UL}>
           <li>2026年8月27日 制定</li>
+          <li>2026年12月6日 投稿時の自動チェックとセーフフィルターについて追記</li>
         </ul>
       </section>
     </article>

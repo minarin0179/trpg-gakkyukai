@@ -9,6 +9,8 @@ import { isXConfigured, postToX } from "./x-post";
 // 失敗した行は null のまま残り、日次の cron(/api/cron/new-themes)が古い順に拾って再試行する。
 // 以前は10分ごとの cron で投稿していたが、Hobby プランの cron は1日1回までのため
 // 投稿時の即時実行に切り替え、cron は取りこぼしの回収だけにした。
+// 告知するのは自動チェックで問題なし(moderation = 'ok')と判定されたテーマだけ。
+// セーフフィルターの対象は告知せず、未判定のものは日次の判定 cron が判定した後に拾う。
 // 提案から ELIGIBLE_HOURS を過ぎたものは対象から外す(恒久的に失敗する行を叩き続けない)。
 // 日次 cron の実行時刻は最大59分ずれるので、24時間だと回収前に対象から外れ得る。そのため48時間。
 // 1回の cron で投稿するのは最大 MAX_PER_RUN 件。障害明けにまとめて溜まっていても
@@ -24,7 +26,14 @@ export async function listUnpostedThemes(limit = MAX_PER_RUN): Promise<NewThemeC
   return db
     .select({ id: themes.id, title: themes.title, createdAt: themes.createdAt })
     .from(themes)
-    .where(and(eq(themes.status, "active"), isNull(themes.xPostId), gt(themes.createdAt, since)))
+    .where(
+      and(
+        eq(themes.status, "active"),
+        eq(themes.moderation, "ok"),
+        isNull(themes.xPostId),
+        gt(themes.createdAt, since),
+      ),
+    )
     .orderBy(asc(themes.createdAt))
     .limit(limit);
 }
@@ -83,7 +92,14 @@ export async function postNewThemeById(themeId: string): Promise<void> {
     const [theme] = await db
       .select({ id: themes.id, title: themes.title, createdAt: themes.createdAt })
       .from(themes)
-      .where(and(eq(themes.id, themeId), eq(themes.status, "active"), isNull(themes.xPostId)));
+      .where(
+        and(
+          eq(themes.id, themeId),
+          eq(themes.status, "active"),
+          eq(themes.moderation, "ok"),
+          isNull(themes.xPostId),
+        ),
+      );
     if (!theme) return;
     const result = await postNewTheme(theme);
     console.log(`new-theme-x-post instant theme=${themeId} posted=${result ? result.postId : "skipped"}`);

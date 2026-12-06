@@ -10,6 +10,10 @@
       "schedule": "0 11 * * 1"
     },
     {
+      "path": "/api/cron/moderate",
+      "schedule": "0 2 * * *"
+    },
+    {
       "path": "/api/cron/new-themes",
       "schedule": "0 3 * * *"
     }
