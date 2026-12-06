@@ -95,11 +95,14 @@ export async function createStatementAction(
 
   // 自動チェック。投稿の上限より前に置き、書き直すたびに投稿の枠を消費させない
   // (問い合わせ自体の乱用は moderation_check で別に抑える)。
-  // チェックできなかったとき(null)は投稿を止めず「未判定」で通す。
+  // 判定APIに届かなかったとき(null)は投稿を止めず「未判定」で通す。
+  // ただし問い合わせの上限を超えたときは投稿も断る(上限を使い切ってから投稿すれば
+  // 判定を飛ばせてしまうため)。
   // 最終確認後の post でも判定し直す(クライアントが返す判定は信用できないため。
   // 判定は決定的なので、確認画面で見せた結果と同じになる)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
-  const verdict = checkRate.ok ? await moderateStatement(targetTheme, text) : null;
+  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  const verdict = await moderateStatement(targetTheme, text);
   if (verdict?.verdict === "block") {
     return {
       error: `この内容は投稿できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)。書き直してください`,

@@ -110,14 +110,14 @@ export async function createThemeAction(
 
   // 自動チェック(テーマ本体と最初の意見を並列に)。提案の上限より前に置き、
   // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定し直す。
-  // チェックできなかったものは「未判定」として通す(公開は止めない)
+  // 判定APIに届かなかったものは「未判定」として通す(公開は止めない)。
+  // ただし問い合わせの上限を超えたときは公開も断る(上限を使い切れば判定を飛ばせてしまうため)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
-  const [themeVerdict, ...seedVerdicts]: (Verdict | null)[] = checkRate.ok
-    ? await Promise.all([
-        moderateTheme({ title, description }),
-        ...seeds.map((text) => moderateStatement({ title, description }, text)),
-      ])
-    : [null, ...seeds.map(() => null)];
+  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  const [themeVerdict, ...seedVerdicts]: (Verdict | null)[] = await Promise.all([
+    moderateTheme({ title, description }),
+    ...seeds.map((text) => moderateStatement({ title, description }, text)),
+  ]);
   const parts = [
     { where: "タイトル・説明", verdict: themeVerdict },
     ...seedVerdicts.map((verdict, i) => ({ where: `最初の意見の${i + 1}つ目`, verdict })),
