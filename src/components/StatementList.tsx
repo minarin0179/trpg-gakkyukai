@@ -5,7 +5,7 @@ import { castVoteAction } from "@/app/actions/statements";
 import { ReportButton } from "./ReportButton";
 import { usePersonalization } from "./ThemePersonalization";
 import { useSafeFilter } from "@/lib/safe-filter";
-import { FilteredBadge, SafeFilterNotice } from "./SafeFilter";
+import { SafeFilterNotice } from "./SafeFilter";
 
 // filtered: セーフフィルターの対象。フィルターがオンの間は一覧に出さない
 type S = { id: number; text: string; filtered?: boolean; filterReasons?: string[] | null };
@@ -62,11 +62,6 @@ export function StatementList({ themeId, statements }: { themeId: string; statem
           >
             <div className="flex items-start justify-between gap-3">
               <span className="min-w-0">
-                {s.filtered && (
-                  <span className="mb-1 block">
-                    <FilteredBadge reasons={s.filterReasons} />
-                  </span>
-                )}
                 {s.text}
               </span>
               <ReportButton targetType="statement" targetId={String(s.id)} />

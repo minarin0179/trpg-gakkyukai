@@ -48,18 +48,17 @@ export function SafeFilterSwitch() {
 // 一覧の末尾などに出す「N件を非表示にしています」の案内。対象が無ければ何も出さない
 export function SafeFilterNotice({ count, noun = "件" }: { count: number; noun?: string }) {
   const on = useSafeFilter();
-  if (count === 0) return null;
+  // オフの人には出さない(どれが対象かを意識させず、先入観なく読めるように)
+  if (count === 0 || !on) return null;
   return (
     <p className="text-center text-xs text-stone-500">
-      {on
-        ? `セーフフィルターにより${count}${noun}を非表示にしています。`
-        : `セーフフィルターの対象${count}${noun}を表示しています。`}
+      {`セーフフィルターにより${count}${noun}を非表示にしています。`}
       <button
         type="button"
-        onClick={() => setSafeFilter(!on)}
+        onClick={() => setSafeFilter(false)}
         className="ml-1 underline decoration-stone-400 underline-offset-2 hover:text-stone-700"
       >
-        {on ? "表示する" : "非表示に戻す"}
+        表示する
       </button>
       <Link href="/about#safe-filter" className="ml-2 underline decoration-stone-400 underline-offset-2">
         セーフフィルターとは
@@ -68,7 +67,8 @@ export function SafeFilterNotice({ count, noun = "件" }: { count: number; noun?
   );
 }
 
-// フィルター対象であることを示す小さな印(フィルターをオフにして見ている人向け)
+// フィルター対象であることを示す小さな印。セーフフィルターがオンの人が、対象のテーマを
+// 「このテーマを表示する」で開いたときにだけ出す(オフの人には対象であることを示さない)
 export function FilteredBadge({ reasons }: { reasons?: string[] | null }) {
   return (
     <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">
@@ -78,24 +78,11 @@ export function FilteredBadge({ reasons }: { reasons?: string[] | null }) {
 }
 
 // サーバー描画した要素のうち、フィルター対象のものをオンの間だけ隠す
-export function SafeFilterHidden({
-  filtered,
-  reasons,
-  children,
-}: {
-  filtered: boolean;
-  reasons?: string[] | null;
-  children: ReactNode;
-}) {
+export function SafeFilterHidden({ filtered, children }: { filtered: boolean; children: ReactNode }) {
   const on = useSafeFilter();
-  if (!filtered) return <>{children}</>;
-  if (on) return null;
-  return (
-    <div>
-      <FilteredBadge reasons={reasons} />
-      {children}
-    </div>
-  );
+  if (filtered && on) return null;
+  // オフの人には対象であることを示さない(先入観なく読めるように)
+  return <>{children}</>;
 }
 
 // フィルター対象のテーマを開いたとき、オンなら中身の代わりに案内を出す。
@@ -111,8 +98,9 @@ export function FilteredThemeGate({
 }) {
   const on = useSafeFilter();
   const [revealed, setRevealed] = useState(false);
-  if (!filtered) return <>{children}</>;
-  if (!on || revealed) {
+  // オフの人には対象であることを示さず、そのまま見せる
+  if (!filtered || !on) return <>{children}</>;
+  if (revealed) {
     return (
       <>
         <div className="mb-3">

@@ -429,7 +429,7 @@ export async function ReportPageView({ id, safeFilter }: { id: string; safeFilte
           <SectionHeading title="すべての意見" note="このテーマに投稿された意見の一覧です。" />
           <ul className="flex flex-col gap-3">
             {stats.map((s) => (
-              <SafeFilterHidden key={s.id} filtered={s.filtered} reasons={s.filterReasons}>
+              <SafeFilterHidden key={s.id} filtered={s.filtered}>
                 {card(s, undefined, allMaxima)}
               </SafeFilterHidden>
             ))}
