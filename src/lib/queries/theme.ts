@@ -46,7 +46,7 @@ export const getTheme = cache(async (id: string) => {
 });
 
 // filtered: 自動チェックでセーフフィルターの対象になった意見。集計には含めるが、
-// 表示は利用者の設定次第で、注目枠(合意・グループの代表意見・コンパス)には全員に出さない
+// 表示は利用者の設定次第(オンなら一覧からも注目枠からも除き、オフなら全部出す)
 export async function getVisibleStatements(themeId: string) {
   return db
     .select({

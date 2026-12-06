@@ -194,8 +194,8 @@ export async function ReportPageView({ id, safeFilter }: { id: string; safeFilte
   const parsedResult = toPublicMathResult(mathRow?.result ?? null);
   const publicResult = parsedResult?.status === "ok" ? parsedResult : null;
   // 注目枠(合意・グループの代表意見・コンパス・割れ方の図・意見マップの吹き出し)に
-  // 出す意見。セーフフィルターの対象は、選ばれても設定に関わらず全員に出さない
-  // (票は集計に含めたまま。「すべての意見」には利用者の設定に応じて出す)
+  // 出す意見。セーフフィルターがオンの版では対象を除く(オフの版では全部出す)。
+  // 票は集計に含めたまま。「すべての意見」は一覧側で隠す
   const featured = safeFilter ? stats.filter((s) => !s.filtered) : stats;
   const statementTexts: Record<number, string> = {};
   for (const s of featured) statementTexts[s.id] = s.text;
