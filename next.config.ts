@@ -32,6 +32,23 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // セーフフィルターをオフにしている人(cookie gk_safe_filter=off)には、オフ用に描いた版を返す。
+  // URL は変わらない(リダイレクトではなくリライト)。CDN の入口で振り分けるので関数は起動せず、
+  // オン用・オフ用はそれぞれ別にキャッシュされる。仕組みは src/lib/safe-filter.ts
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/t/:id",
+          // 名前は src/lib/safe-filter-cookie.ts と揃える
+          has: [{ type: "cookie", key: "gk_safe_filter", value: "off" }],
+          destination: "/sf-off/t/:id",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   // 正規ドメイン以外(www・vercel.appエイリアス)を恒久リダイレクト。
   // Turnstileのホスト名不一致(エラー110200)の防止とSEOの正規化を兼ねる
   async redirects() {

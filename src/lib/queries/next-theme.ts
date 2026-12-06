@@ -18,6 +18,8 @@ export async function getRandomOtherThemes(
   currentThemeId: string,
   participantId: string | null,
   limit: number,
+  // セーフフィルターをオフにしている人向けには、対象のテーマも候補に入れる
+  { includeFiltered = false }: { includeFiltered?: boolean } = {},
 ): Promise<OtherTheme[]> {
   const rows = await db.execute<{
     id: string;
@@ -29,7 +31,7 @@ export async function getRandomOtherThemes(
       select t.id, t.title
       from themes t
       where t.status = 'active'
-        and t.moderation <> 'filtered'
+        and (${includeFiltered}::boolean or t.moderation <> 'filtered')
         and t.id <> ${currentThemeId}
         and not exists (
           select 1 from votes v
@@ -57,7 +59,8 @@ export async function getRandomOtherThemes(
 export async function getNextThemeSuggestion(
   currentThemeId: string,
   participantId: string | null,
+  opts: { includeFiltered?: boolean } = {},
 ): Promise<OtherTheme | null> {
-  const [first] = await getRandomOtherThemes(currentThemeId, participantId, 1);
+  const [first] = await getRandomOtherThemes(currentThemeId, participantId, 1, opts);
   return first ?? null;
 }

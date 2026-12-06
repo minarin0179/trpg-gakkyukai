@@ -2,6 +2,7 @@
 
 import { and, cosineDistance, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { after } from "next/server";
 import { getCache } from "@vercel/functions";
 import { nanoid } from "nanoid";
@@ -18,6 +19,7 @@ import { normalizeTag } from "@/lib/tags";
 import { isThemeId } from "@/lib/validate";
 import { getNextThemeSuggestion, type OtherTheme } from "@/lib/queries";
 import { postNewThemeById } from "@/lib/x-new-themes";
+import { SAFE_FILTER_COOKIE } from "@/lib/safe-filter-cookie";
 import type { ActionResult, FormState } from "@/lib/action-result";
 import {
   THEME_TITLE_MAX,
@@ -281,6 +283,8 @@ export async function suggestNextThemeAction(
 ): Promise<ActionResult<OtherTheme | null>> {
   if (!isThemeId(themeId)) return { ok: false, error: "不正なリクエストです" };
   const participantId = await getParticipantId();
-  const next = await getNextThemeSuggestion(themeId, participantId);
+  // セーフフィルターをオフにしている人には、対象のテーマも候補に入れる
+  const safeFilterOff = (await cookies()).get(SAFE_FILTER_COOKIE)?.value === "off";
+  const next = await getNextThemeSuggestion(themeId, participantId, { includeFiltered: safeFilterOff });
   return { ok: true, data: next };
 }

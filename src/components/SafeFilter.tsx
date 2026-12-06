@@ -6,7 +6,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
+import { SafeFilterServerContext, setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
+
+// オン用・オフ用に描き分けたページで、サーバー描画時のセーフフィルターの値を渡す
+export function SafeFilterServerValue({ on, children }: { on: boolean; children: ReactNode }) {
+  return <SafeFilterServerContext value={on}>{children}</SafeFilterServerContext>;
+}
 
 // テーマ一覧の上部(「タグで絞り込み」の行の右端)に置く小さな切り替え
 export function SafeFilterSwitch() {
