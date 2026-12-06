@@ -4,8 +4,7 @@ import { useState, useTransition } from "react";
 import { castVoteAction } from "@/app/actions/statements";
 import { ReportButton } from "./ReportButton";
 import { usePersonalization } from "./ThemePersonalization";
-import { useSafeFilter } from "@/lib/safe-filter";
-import { SafeFilterNotice } from "./SafeFilter";
+import { SafeFilterNotice, SafeFilterRevealScope, useSafeFilterActive } from "./SafeFilter";
 
 // filtered: セーフフィルターの対象。フィルターがオンの間は一覧に出さない
 type S = { id: number; text: string; filtered?: boolean; filterReasons?: string[] | null };
@@ -18,10 +17,19 @@ const OPTIONS: { v: number; label: string; on: string }[] = [
 
 // すべての意見の一覧。各意見に「自分の現在の投票」を表示し、その場で押し直せる(訂正)。
 // 自分の投票状態は ThemePersonalization から取得・更新する(投票デッキと即時に同期)。
-export function StatementList({ themeId, statements }: { themeId: string; statements: S[] }) {
+// セーフフィルターの「表示する」は、この一覧だけ一時的に表示する(SafeFilterRevealScope)
+export function StatementList(props: { themeId: string; statements: S[] }) {
+  return (
+    <SafeFilterRevealScope>
+      <StatementListInner {...props} />
+    </SafeFilterRevealScope>
+  );
+}
+
+function StatementListInner({ themeId, statements }: { themeId: string; statements: S[] }) {
   const { votes, setVote, refresh } = usePersonalization();
-  const safeFilter = useSafeFilter();
-  const shown = safeFilter ? statements.filter((s) => !s.filtered) : statements;
+  const hideFiltered = useSafeFilterActive();
+  const shown = hideFiltered ? statements.filter((s) => !s.filtered) : statements;
   const filteredCount = statements.filter((s) => s.filtered).length;
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

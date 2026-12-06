@@ -20,7 +20,13 @@ import { groupsLackingAgreeRepness } from "@/lib/repness";
 import { StatementBeeswarm } from "@/components/StatementBeeswarm";
 import { ShareTheme } from "@/components/ShareTheme";
 import { StatementMap } from "@/components/StatementMap";
-import { FilteredThemeGate, SafeFilterHidden, SafeFilterNotice, SafeFilterServerValue } from "@/components/SafeFilter";
+import {
+  FilteredThemeGate,
+  SafeFilterHidden,
+  SafeFilterNotice,
+  SafeFilterRevealScope,
+  SafeFilterServerValue,
+} from "@/components/SafeFilter";
 
 
 // 各セクションで畳まずに見せる件数
@@ -427,14 +433,17 @@ export async function ReportPageView({ id, safeFilter }: { id: string; safeFilte
 
         <section className="flex flex-col gap-3">
           <SectionHeading title="すべての意見" note="このテーマに投稿された意見の一覧です。" />
-          <ul className="flex flex-col gap-3">
-            {stats.map((s) => (
-              <SafeFilterHidden key={s.id} filtered={s.filtered}>
-                {card(s, undefined, allMaxima)}
-              </SafeFilterHidden>
-            ))}
-          </ul>
-          <SafeFilterNotice count={stats.filter((s) => s.filtered).length} />
+          {/* 「表示する」はこの一覧だけ一時的に表示する(設定は変えない) */}
+          <SafeFilterRevealScope>
+            <ul className="flex flex-col gap-3">
+              {stats.map((s) => (
+                <SafeFilterHidden key={s.id} filtered={s.filtered}>
+                  {card(s, undefined, allMaxima)}
+                </SafeFilterHidden>
+              ))}
+            </ul>
+            <SafeFilterNotice count={stats.filter((s) => s.filtered).length} />
+          </SafeFilterRevealScope>
         </section>
       </div>
     </FilteredThemeGate>

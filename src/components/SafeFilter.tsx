@@ -4,7 +4,7 @@
 // フィルター対象かどうかはサーバーが判定済み(moderation 列)で、ここでは
 // 利用者の設定に応じて出し分けるだけ(ページ本体はISRで全員共通のため)。
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { SafeFilterServerContext, setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
 
@@ -45,17 +45,52 @@ export function SafeFilterSwitch() {
   );
 }
 
-// 一覧の末尾などに出す「N件を非表示にしています」の案内。対象が無ければ何も出さない
+// 一覧ごとの「一時的に表示する」の状態。この範囲(1つの一覧)の中だけで、対象を表示する。
+// 設定(cookie)は変えず、ページを離れると元に戻る
+const RevealContext = createContext<{ revealed: boolean; setRevealed: (v: boolean) => void } | null>(
+  null,
+);
+
+export function SafeFilterRevealScope({ children }: { children: ReactNode }) {
+  const [revealed, setRevealed] = useState(false);
+  return <RevealContext value={{ revealed, setRevealed }}>{children}</RevealContext>;
+}
+
+// この一覧で対象を隠すか(セーフフィルターがオンで、一時的な表示もしていない)
+export function useSafeFilterActive(): boolean {
+  const on = useSafeFilter();
+  const reveal = useContext(RevealContext);
+  return on && !reveal?.revealed;
+}
+
+// 一覧の末尾などに出す「N件を非表示にしています」の案内。対象が無ければ何も出さない。
+// SafeFilterRevealScope の中では「表示する」でその一覧だけ一時的に表示する(設定は変えない)。
+// 範囲の外(テーマ一覧)では、設定そのものを切り替える
 export function SafeFilterNotice({ count, noun = "件" }: { count: number; noun?: string }) {
   const on = useSafeFilter();
+  const reveal = useContext(RevealContext);
   // オフの人には出さない(どれが対象かを意識させず、先入観なく読めるように)
   if (count === 0 || !on) return null;
+  if (reveal?.revealed) {
+    return (
+      <p className="text-center text-xs text-stone-500">
+        {`セーフフィルターの対象${count}${noun}を一時的に表示しています。`}
+        <button
+          type="button"
+          onClick={() => reveal.setRevealed(false)}
+          className="ml-1 underline decoration-stone-400 underline-offset-2 hover:text-stone-700"
+        >
+          隠す
+        </button>
+      </p>
+    );
+  }
   return (
     <p className="text-center text-xs text-stone-500">
       {`セーフフィルターにより${count}${noun}を非表示にしています。`}
       <button
         type="button"
-        onClick={() => setSafeFilter(false)}
+        onClick={() => (reveal ? reveal.setRevealed(true) : setSafeFilter(false))}
         className="ml-1 underline decoration-stone-400 underline-offset-2 hover:text-stone-700"
       >
         表示する
@@ -79,8 +114,8 @@ export function FilteredBadge({ reasons }: { reasons?: string[] | null }) {
 
 // サーバー描画した要素のうち、フィルター対象のものをオンの間だけ隠す
 export function SafeFilterHidden({ filtered, children }: { filtered: boolean; children: ReactNode }) {
-  const on = useSafeFilter();
-  if (filtered && on) return null;
+  const active = useSafeFilterActive();
+  if (filtered && active) return null;
   // オフの人には対象であることを示さない(先入観なく読めるように)
   return <>{children}</>;
 }
