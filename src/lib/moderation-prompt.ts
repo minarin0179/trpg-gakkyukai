@@ -8,8 +8,9 @@
 //
 // しきい値と対象カテゴリの決め方(2026-12 に実データで検証):
 // - 投稿不可(BLOCK): 法的リスクのあるもの。誤検出で正当な投稿を止めないよう 0.9 と高め
-// - フィルター(FILTER): 露骨に攻撃的・不快なものだけ。0.7 で通常投稿の約4%が該当し、
-//   明らかな誤検出は約0.4%。投稿者は警告を見て書き直すか、そのまま投稿するかを選べる
+// - フィルター(FILTER): 露骨に攻撃的・不快なものだけ。意見は 0.7 で通常投稿の約4%が該当し、
+//   明らかな誤検出は約0.4%。テーマは 0.9(下の THEME_FILTER_THRESHOLD)。
+//   投稿者は警告を見て書き直すか、そのまま投稿するかを選べる
 // - ネタバレ・スパム・テーマと無関係などは問いとしては残すが判定には使わない
 //   (ネタバレは文面から見抜くのが難しく、ほかは投票とパスによる自浄に任せる)。
 //   問いを減らすと共通の前置きが変わって他カテゴリの確率も動くため、検証した形のまま残す
@@ -19,6 +20,11 @@ import { REMOVAL_CRITERIA, TOPIC_NG, OFFTOPIC_CRITERION, type Criterion } from "
 export const MODERATION_MODEL = "gpt-6-luna";
 export const BLOCK_THRESHOLD = 0.9;
 export const FILTER_THRESHOLD = 0.7;
+// テーマはフィルターされると中の投票ごと見えなくなり影響が大きいので、露骨なものだけに絞る。
+// 本番データ325件での確認では、0.7 だと12件(3.7%)が対象になり、遊び方への批判
+// (「憑依型ってなんなのさ」)や炎上への反応の仕方を問うテーマまで含まれた。
+// 0.9 かつ「個人を裁く」「作品の断罪」を判定に使わない形で、蔑称・暴言のテーマ2件だけになった
+export const THEME_FILTER_THRESHOLD = 0.9;
 
 type NamedCriterion = Criterion & { name: string };
 
@@ -50,15 +56,17 @@ const FILTER_COMMON: Record<string, string> = {
   [ruleName("差別・ヘイト")]: "差別・蔑称",
   [ruleName("過度な性・暴力表現")]: "過度な性・暴力表現",
 };
-export const TIERS: Record<ModerationKind, { block: Record<string, string>; filter: Record<string, string> }> = {
-  statement: { block: BLOCK_COMMON, filter: FILTER_COMMON },
+// テーマの「個人を裁く」「作品の断罪」(topic0, topic1)は判定に使わない(通報による削除の基準としては残る)。
+// 名指しのない一般化や、出来事への反応の仕方を問うテーマまで高い確率が付いたため
+export const TIERS: Record<
+  ModerationKind,
+  { block: Record<string, string>; filter: Record<string, string>; filterThreshold: number }
+> = {
+  statement: { block: BLOCK_COMMON, filter: FILTER_COMMON, filterThreshold: FILTER_THRESHOLD },
   theme: {
     block: { ...BLOCK_COMMON, topic3: "個人が特定できる情報" },
-    filter: {
-      ...FILTER_COMMON,
-      topic0: "特定の個人や揉め事の当事者を裁くテーマ",
-      topic1: "特定の作品・シナリオを名指しで断罪するテーマ",
-    },
+    filter: FILTER_COMMON,
+    filterThreshold: THEME_FILTER_THRESHOLD,
   },
 };
 
@@ -129,14 +137,14 @@ export type Verdict = {
 
 // Decisions API の確率(問いの名前 → 0〜1)から判定する
 export function classify(kind: ModerationKind, probs: Record<string, number>): Verdict {
-  const { block, filter } = TIERS[kind];
+  const { block, filter, filterThreshold } = TIERS[kind];
   const hit = (cats: Record<string, string>, thr: number) =>
     Object.entries(cats)
       .filter(([name]) => (probs[name] ?? 0) >= thr)
       .map(([, reason]) => reason);
   const blocked = hit(block, BLOCK_THRESHOLD);
   if (blocked.length > 0) return { verdict: "block", reasons: blocked };
-  const filtered = hit(filter, FILTER_THRESHOLD);
+  const filtered = hit(filter, filterThreshold);
   if (filtered.length > 0) return { verdict: "filter", reasons: filtered };
   return { verdict: "ok", reasons: [] };
 }

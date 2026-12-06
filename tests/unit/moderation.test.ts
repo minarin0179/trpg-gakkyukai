@@ -7,6 +7,7 @@ import {
   TIERS,
   BLOCK_THRESHOLD,
   FILTER_THRESHOLD,
+  THEME_FILTER_THRESHOLD,
 } from "@/lib/moderation-prompt";
 import { REMOVAL_CRITERIA, TOPIC_NG } from "@/lib/rules";
 import { parseSafeFilter } from "@/lib/safe-filter";
@@ -59,7 +60,11 @@ test("classify: 判定に使わない区分(ネタバレ・スパム・無関係
   const probs = { rule4: 1, rule7: 1, offtopic: 1 };
   assert.equal(classify("statement", probs).verdict, "ok");
   assert.equal(classify("theme", { topic2: 1, topic4: 1 }).verdict, "ok");
-  assert.equal(classify("theme", { topic0: 0.8 }).verdict, "filter");
+  // テーマは「個人を裁く」「作品の断罪」を判定に使わず、攻撃・蔑称も 0.9 以上だけ
+  assert.equal(classify("theme", { topic0: 1, topic1: 1 }).verdict, "ok");
+  const attack = Object.keys(TIERS.theme.filter)[0];
+  assert.equal(classify("theme", { [attack]: 0.89 }).verdict, "ok");
+  assert.equal(classify("theme", { [attack]: THEME_FILTER_THRESHOLD }).verdict, "filter");
   assert.equal(classify("theme", { topic3: 0.95 }).verdict, "block");
 });
 
