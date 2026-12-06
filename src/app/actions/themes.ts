@@ -67,8 +67,8 @@ export async function createThemeAction(
   const description = String(formData.get("description") ?? "").trim();
   const seedsRaw = String(formData.get("seeds") ?? "").trim();
   const turnstileToken = formData.get("cf-turnstile-response");
-  // 自動チェックの警告を見たうえで「このまま公開する」を選んだ再送信
-  const acknowledged = formData.get("acknowledged") === "1";
+  // check: 自動チェックだけ行い、結果を返す(保存しない)。post: 最終確認を経た公開
+  const intent = formData.get("intent") === "post" ? "post" : "check";
 
   if (title.length < 5 || title.length > THEME_TITLE_MAX) {
     return { error: `タイトルは5〜${THEME_TITLE_MAX}文字で入力してください` };
@@ -95,12 +95,6 @@ export async function createThemeAction(
     if (violation) return { error: violation };
   }
 
-  // bot判定とレート制限を埋め込み計算(Python関数)より前に置き、
-  // 無償で計算コストを発生させない
-  if (!(await verifyTurnstile(typeof turnstileToken === "string" ? turnstileToken : null))) {
-    return { error: "bot対策の確認に失敗しました。再読み込みして試してください" };
-  }
-
   // 同一タイトルの重複は常に拒否(実データで同名テーマの並立が起きたため)。
   // レート制限より前に置き、差し戻しで枠を消費させない
   const exact = await db
@@ -113,8 +107,8 @@ export async function createThemeAction(
   }
 
   // 自動チェック(テーマ本体と最初の意見を並列に)。提案の上限より前に置き、
-  // 警告で書き直すたびに1日3件の枠を消費させない。チェックできなかったものは
-  // 「未判定」として通す(公開は止めない)
+  // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定し直す。
+  // チェックできなかったものは「未判定」として通す(公開は止めない)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
   const [themeVerdict, ...seedVerdicts]: (Verdict | null)[] = checkRate.ok
     ? await Promise.all([
@@ -135,9 +129,17 @@ export async function createThemeAction(
         "。書き直してください",
     };
   }
-  const flagged = parts.filter((p) => p.verdict?.verdict === "filter");
-  if (flagged.length > 0 && !acknowledged) {
-    return { warning: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict!.reasons })) } };
+  if (intent === "check") {
+    const flagged = parts.filter((p) => p.verdict?.verdict === "filter");
+    return { review: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict!.reasons })) } };
+  }
+
+  // bot判定は最終確認後の公開(post)でだけ行う。トークンは使い捨てのため、
+  // チェック(check)で消費すると確認画面のあとに取り直しが要るため。
+  // チェック側の乱用は moderation_check のIP単位の上限で抑えている。
+  // 埋め込み計算(Python関数)とレート制限より前に置き、無償で計算コストを発生させない
+  if (!(await verifyTurnstile(typeof turnstileToken === "string" ? turnstileToken : null))) {
+    return { error: "bot対策の確認に失敗しました。再読み込みして試してください" };
   }
   const moderationColumns = (v: Verdict | null) => ({
     moderation: toModerationStatus(v),

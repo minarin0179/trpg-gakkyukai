@@ -3,18 +3,18 @@
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createStatementAction } from "@/app/actions/statements";
-import { type FormState, type ModerationWarning as Warning } from "@/lib/action-result";
+import { type FormState, type SubmitReview as Review } from "@/lib/action-result";
 import { STATEMENT_MAX } from "@/lib/config";
-import { ModerationWarning } from "./ModerationWarning";
+import { SubmitReview } from "./SubmitReview";
 
 export function StatementForm({ themeId }: { themeId: string }) {
   const [text, setText] = useState("");
   const [justPosted, setJustPosted] = useState(false);
-  // 自動チェックの警告。本文を書き換えたら消す(書き直した内容は改めてチェックされる)
-  const [warning, setWarning] = useState<Warning | null>(null);
+  // 自動チェックの結果と最終確認。本文を書き換えたら消す(書き直した内容は改めてチェックされる)
+  const [review, setReview] = useState<Review | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const ackRef = useRef<HTMLInputElement>(null);
+  const intentRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   // 投稿成功時のみ入力をクリア(エラー時は保持)し、投票への誘導を出す。
   // あわせてサーバーコンポーネントを再取得し、投稿した意見がリロードなしで
@@ -23,8 +23,8 @@ export function StatementForm({ themeId }: { themeId: string }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     async (prev, formData) => {
       const result = await createStatementAction(prev, formData);
-      if (ackRef.current) ackRef.current.value = "";
-      setWarning(result.warning ?? null);
+      if (intentRef.current) intentRef.current.value = "check";
+      setReview(result.review ?? null);
       if (result.done) {
         setText("");
         setJustPosted(true);
@@ -36,23 +36,12 @@ export function StatementForm({ themeId }: { themeId: string }) {
   );
 
   return (
-    // 投稿は編集・削除できないため、送信前にブラウザの確認ダイアログを挟む
-    // (要望テーマの方針。Server Actionでもsubmitイベントは先に発火する)
-    // 警告を見て「このまま投稿する」を選んだ再送信では、確認ダイアログは出さない
-    // (警告の画面で既に選んでいるため)
-    <form
-      ref={formRef}
-      action={formAction}
-      onSubmit={(e) => {
-        if (ackRef.current?.value === "1") return;
-        if (!window.confirm("投稿後の編集・削除はできません。この内容で投稿しますか?")) {
-          e.preventDefault();
-        }
-      }}
-      className="flex flex-col gap-2"
-    >
+    // 投稿は編集・削除できないため、投稿ボタンではまず自動チェックだけを行い(intent=check)、
+    // その結果と「編集・削除できない」旨を SubmitReview でまとめて確認してから
+    // 投稿する(intent=post で再送信)。要望テーマの方針で設けていた確認ダイアログはこれに統合した
+    <form ref={formRef} action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="themeId" value={themeId} />
-      <input ref={ackRef} type="hidden" name="acknowledged" defaultValue="" />
+      <input ref={intentRef} type="hidden" name="intent" defaultValue="check" />
       <textarea
         ref={textRef}
         name="text"
@@ -65,22 +54,22 @@ export function StatementForm({ themeId }: { themeId: string }) {
         onChange={(e) => {
           setText(e.target.value);
           if (justPosted) setJustPosted(false);
-          if (warning) setWarning(null);
+          if (review) setReview(null);
         }}
         className="w-full rounded-md border border-stone-500 bg-white px-3 py-2 text-sm"
       />
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {warning && (
-        <ModerationWarning
-          warning={warning}
+      {review && (
+        <SubmitReview
+          review={review}
           noun="意見"
           pending={pending}
           onRewrite={() => {
-            setWarning(null);
+            setReview(null);
             textRef.current?.focus();
           }}
-          onProceed={() => {
-            if (ackRef.current) ackRef.current.value = "1";
+          onConfirm={() => {
+            if (intentRef.current) intentRef.current.value = "post";
             formRef.current?.requestSubmit();
           }}
         />
@@ -99,13 +88,15 @@ export function StatementForm({ themeId }: { themeId: string }) {
           投票が集まると意見マップがはっきりしていきます。
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending || warning !== null}
-        className="self-end rounded-md bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
-      >
-        {pending ? "投稿中..." : "意見を投稿"}
-      </button>
+      {!review && (
+        <button
+          type="submit"
+          disabled={pending}
+          className="self-end rounded-md bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+        >
+          {pending ? "チェック中..." : "意見を投稿"}
+        </button>
+      )}
     </form>
   );
 }

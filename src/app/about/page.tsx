@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { TopicGuidelines } from "@/components/TopicGuidelines";
 import { REMOVAL_CRITERIA } from "@/lib/rules";
 import { MAP_MIN_VOTES, RANKING } from "@/lib/config";
-import { SafeFilterToggle } from "@/components/SafeFilter";
 
 export const metadata: Metadata = { title: "ルールと仕組み" };
 
@@ -26,78 +26,29 @@ export default function AboutPage() {
       <section id="checks" className="scroll-mt-20">
         <h2 className="mb-2 text-base font-semibold">投稿時の自動チェック</h2>
         <p className="text-sm leading-relaxed text-stone-700">
-          テーマと意見は、人による事前審査なしで即時公開されます。そのかわり投稿時に、
-          このページのルールに照らした自動チェックが入ります(2026年12月から)。
+          テーマと意見は、人による事前審査なしで即時公開されます。{""}
+          そのかわり投稿時に、このページのルールに照らした AI による自動チェックが入ります。
         </p>
-
-        <h3 className="mt-4 mb-1 text-sm font-semibold">投稿できないもの</h3>
-        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
+        <ul className="mt-2 list-disc pl-5 text-sm leading-relaxed text-stone-700">
+          <li>違法な表現・個人情報の暴露・法令違反に当たるものは投稿できません</li>
           <li>
-            違法な表現・個人情報の暴露・法令違反(無断転載や海賊版への誘導など)に当たると
-            判定されたもの。法的な問題に直結するため、書き直さない限り投稿できません
+            個人への攻撃・差別や蔑称・過度な性や暴力の表現に当たりそうなものは、投稿前にお知らせします。{""}
+            書き直すか、そのまま投稿するかを選べます(意見への反論や辛口の意見は対象外です)
           </li>
-          <li>
-            URL・メールアドレス・電話番号・SNSアカウント名・同一文字の連打・同一テーマ内の重複投稿。
-            内容の善悪に関わらず形で判定でき、スパムと個人特定の入口になるため弾いています
-          </li>
+          <li>機械の判定なので誤りもあります。以前の投稿も同じ基準で判定し直しています</li>
         </ul>
 
         <h3 id="safe-filter" className="mt-4 mb-1 scroll-mt-20 text-sm font-semibold">
           セーフフィルター
         </h3>
-        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
-          <li>
-            個人への攻撃(ほかの投稿者やテーマ作成者を指して揶揄・見下すものを含む)、
-            差別や蔑称、過度な性・暴力表現に当たる可能性があると判定されると、投稿前に警告が出ます。
-            テーマは、フィルターされると中の投票ごと見えなくなるため、特に露骨なものだけが対象です
-          </li>
-          <li>
-            警告が出ても、書き直すか、そのまま投稿するかは投稿者が選べます。
-            そのまま投稿されたものはセーフフィルターの対象になり、フィルターを使っている人
-            (既定の設定)には表示されません
-          </li>
-          <li>
-            対象の投稿も投票の集計と意見マップの計算には含まれ、フィルターの有無で集計結果は変わりません。
-            ただし「グループを越えた合意」やグループを特徴づける意見、意見コンパスなどの目立つ場所には、
-            選ばれても表示しません
-          </li>
-          <li>
-            意見の中身への反対・反論や、遊び方・プレイヤー層への好き嫌い、辛口の意見は対象外です。
-            対象にならなかった意見への評価は、投票とパスで示してください
-          </li>
-        </ul>
-        <div className="mt-3 rounded-md border border-stone-400 bg-white p-3">
-          <SafeFilterToggle />
-        </div>
-
-        <h3 className="mt-4 mb-1 text-sm font-semibold">判定のしかた</h3>
-        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
-          <li>
-            判定はOpenAIの言語モデル(Decisions API)で行い、このページの「テーマにできないこと」と
-            下の削除基準の文面をそのまま基準にしています(判定の補足も含め、
-            <a
-              href="https://github.com/minarin0179/trpg-gakkyukai/blob/main/src/lib/rules.ts"
-              className="underline"
-              rel="noopener"
-            >
-              ソースコードで公開
-            </a>
-            )
-          </li>
-          <li>
-            特定の単語で機械的に弾くことはしていません(「殺す」「ロスト」などはTRPGの正当な語彙のため)。
-            文脈から、その表現が人や集団を貶めるために使われているかを判断します
-          </li>
-          <li>
-            機械の判定なので誤りもあります。導入前に実際の投稿で検証したところ、
-            通常の投稿の約4%がフィルターの対象になり、明らかな誤判定は約0.4%でした
-          </li>
-          <li>
-            ネタバレ・宣伝・テーマと関係のない投稿は自動チェックの対象外です
-            (文面だけでは見抜きにくいか、投票とパスで十分に沈むため)。削除基準には引き続き含まれます
-          </li>
-          <li>導入にあわせて、それ以前に投稿されたテーマと意見も、同じ基準で判定し直しています</li>
-        </ul>
+        <p className="text-sm leading-relaxed text-stone-700">
+          自動チェックで攻撃的・不快と判定された投稿を表示しない設定です。既定でオンになっていて、
+          <Link href="/themes" className="underline">
+            テーマ一覧
+          </Link>
+          の上部で切り替えられます(この端末だけの設定)。{""}
+          隠れた投稿も投票の集計には含まれるので、オンでもオフでも結果は同じです。
+        </p>
       </section>
 
       <section>

@@ -8,24 +8,35 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
 
-// 設定の切り替え(/about とテーマ一覧に置く)
-export function SafeFilterToggle() {
+// テーマ一覧の上部(「ランダムに開く」の隣)に置く小さな切り替え
+export function SafeFilterSwitch() {
   const on = useSafeFilter();
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-sm leading-relaxed">
-      <input
-        type="checkbox"
-        checked={on}
-        onChange={(e) => setSafeFilter(e.target.checked)}
-        className="mt-1"
-      />
-      <span>
-        セーフフィルターを使う
-        <span className="block text-xs text-stone-600">
-          自動チェックで攻撃的・不快と判定された投稿を表示しません(この端末だけの設定です)
-        </span>
-      </span>
-    </label>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-stone-600">
+      <Link
+        href="/about#safe-filter"
+        className="underline decoration-stone-400 underline-offset-2 hover:text-stone-800"
+        title="自動チェックで攻撃的・不快と判定された投稿を表示しない設定(この端末だけ)"
+      >
+        セーフフィルター
+      </Link>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="セーフフィルター"
+        onClick={() => setSafeFilter(!on)}
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
+          on ? "bg-stone-800" : "bg-stone-300"
+        }`}
+      >
+        <span
+          className={`inline-block h-4 w-4 rounded-full bg-white shadow transition ${
+            on ? "translate-x-[18px]" : "translate-x-0.5"
+          }`}
+        />
+      </button>
+    </span>
   );
 }
 

@@ -118,7 +118,7 @@ export const RATE_LIMITS = {
   // タグ付与(cookie/IPの二重計数)
   tag_add: { max: 30, windowMs: DAY_MS },
   tag_add_ip: { max: 100, windowMs: DAY_MS },
-  // 投稿時の自動チェック(OpenAI への問い合わせ)。警告を見て書き直すたびに1回使う。
+  // 投稿時の自動チェック(OpenAI への問い合わせ)。投稿ボタン(チェック)と最終確認後の投稿で1回ずつ使う。
   // 費用の乱用防止が目的で、意見投稿の上限(IP側100件)より十分緩くしてある
   moderation_check: { max: 300, windowMs: DAY_MS },
   // 管理画面のログイン試行(IP単位)。鍵の総当たりを止めるのが目的で、

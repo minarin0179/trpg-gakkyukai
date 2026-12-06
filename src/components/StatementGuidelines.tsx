@@ -22,7 +22,7 @@ export function StatementGuidelines() {
         <span className="font-semibold">書けないもの</span>
         <p className="mt-1">
           {REMOVAL_CRITERIA_SHORT}。このテーマと無関係な内容も投稿できません。
-          攻撃的・不快な表現は、投稿時の自動チェックで警告が出ます。
+          攻撃的・不快な表現は、投稿時の自動チェックでお知らせします。
           <Link href="/about#checks" className="ml-1 underline">
             ルールの詳細
           </Link>

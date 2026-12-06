@@ -4,6 +4,7 @@ import { PROMOTION_MIN_PARTICIPANTS, THEMES_PAGE_SIZE } from "@/lib/config";
 import { tagListUrl } from "@/lib/themes-urls";
 import { ThemeInfiniteList } from "@/components/ThemeInfiniteList";
 import { TagFilterButton } from "@/components/TagFilterButton";
+import { SafeFilterSwitch } from "@/components/SafeFilter";
 
 // テーマ一覧の見た目をタブ・タグ・検索のページで共有する(サーバーコンポーネント)。
 // 一覧ページは ISR(新着・人気)と動的(タグ絞り込み・検索・個人タブ)に分かれており、
@@ -65,24 +66,28 @@ export function ThemesView({
         {/* タグ絞り込み: 複数選択可(チップの再クリックで解除)。
             「いずれか(OR)/すべて(かつ)」はトグルで切り替える。
             絞り込み先はリンクにしない(TagFilterButton 参照) */}
-        {/* 「タグで絞り込み」の行の右端に「ランダムに開く」を重ねて置く。
+        {/* 「タグで絞り込み」の行の右端に、セーフフィルターの切り替えと「ランダムに開く」を重ねて置く。
             リンクは絶対配置なので、絞り込みを開いたときのタグ一覧は全幅を使える
             (横並びにするとチップの折り返し幅が狭まりパネルが縦に伸びる)。
             ランダムに開くはリダイレクト先が毎回変わるため Link のプリフェッチを避けて素のアンカーにする(要望#4575) */}
         <div className="relative mb-4">
-          <a
-            href="/themes/random"
-            rel="nofollow"
-            className="absolute right-0 top-0 whitespace-nowrap text-sm text-stone-600 underline hover:text-stone-800"
-          >
-            ランダムに開く
-          </a>
+          {/* スマホ幅では横に並べると重なるため、絞り込みの上の行に分ける */}
+          <div className="mb-2 flex items-center justify-end gap-3 sm:absolute sm:right-0 sm:top-0 sm:mb-0">
+            <SafeFilterSwitch />
+            <a
+              href="/themes/random"
+              rel="nofollow"
+              className="whitespace-nowrap text-sm text-stone-600 underline hover:text-stone-800"
+            >
+              ランダムに開く
+            </a>
+          </div>
           {tagVocabulary.length > 0 ? (
             // タグで絞り込み中でも既定では開かない(以前は開いていた)。上部が貼り付くように
             // なったため、開いたままだとチップ一覧が画面の大半を占める。選択中のタグは
             // 要約行と一覧の見出しに出ているので、追加・解除するときだけ開けばよい
             <details>
-              <summary className="cursor-pointer pr-28 text-sm text-stone-600 underline">
+              <summary className="cursor-pointer text-sm sm:pr-64 text-stone-600 underline">
                 タグで絞り込み{selectedTags.length > 0 ? `: ${selectedTags.join("、")}` : ""}
               </summary>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -125,7 +130,7 @@ export function ThemesView({
               </p>
             </details>
           ) : (
-            <div className="h-5" />
+            <div className="hidden h-5 sm:block" />
           )}
         </div>
         {!tagFilter && !searching && (

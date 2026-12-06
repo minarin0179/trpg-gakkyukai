@@ -3,8 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { createThemeAction, findSimilarThemesAction } from "@/app/actions/themes";
-import { type FormState, type ModerationWarning as Warning } from "@/lib/action-result";
-import { ModerationWarning } from "@/components/ModerationWarning";
+import { type FormState, type SubmitReview as Review } from "@/lib/action-result";
+import { SubmitReview } from "@/components/SubmitReview";
 import { AiSeedAssist } from "@/components/AiSeedAssist";
 import { TagPicker } from "@/components/TagPicker";
 import {
@@ -21,24 +21,36 @@ declare global {
       render: (el: HTMLElement, opts: Record<string, unknown>) => string;
       reset: (id?: string) => void;
       remove: (id?: string) => void;
+      getResponse: (id?: string) => string | undefined;
     };
   }
 }
 
 export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVocabulary: string[] }) {
-  // 自動チェックの警告。入力を書き換えたら消す(書き直した内容は改めてチェックされる)
-  const [warning, setWarning] = useState<Warning | null>(null);
+  // 自動チェックの結果と最終確認。入力を書き換えたら消す(書き直した内容は改めてチェックされる)
+  const [review, setReview] = useState<Review | null>(null);
+  const [reviewNote, setReviewNote] = useState<string | undefined>(undefined);
   const formRef = useRef<HTMLFormElement | null>(null);
-  const ackRef = useRef<HTMLInputElement | null>(null);
+  const intentRef = useRef<HTMLInputElement | null>(null);
+  // 直前の送信が公開(post)だったか。bot対策のトークンを消費するのは post だけなので、
+  // 差し戻されたときにウィジェットを取り直すのもその場合だけにする
+  const [postFailed, setPostFailed] = useState(0);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     async (prev, formData) => {
+      const wasPost = formData.get("intent") === "post";
       const result = await createThemeAction(prev, formData);
-      if (ackRef.current) ackRef.current.value = "";
-      setWarning(result.warning ?? null);
+      if (intentRef.current) intentRef.current.value = "check";
+      setReview(result.review ?? null);
+      setReviewNote(undefined);
+      if (wasPost && result.error) setPostFailed((n) => n + 1);
       return result;
     },
     {},
   );
+  const clearReview = () => {
+    setReview(null);
+    setReviewNote(undefined);
+  };
   // Server Action完了後にReactがフォームを自動リセットするため、
   // エラー時に入力が消えないよう値をstateで保持する
   const [title, setTitle] = useState("");
@@ -67,7 +79,7 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
 
   function onTitleChange(value: string) {
     setTitle(value);
-    setWarning(null);
+    clearReview();
     setLiveSimilar(null); // 書き換え中は古い候補を見せない
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const trimmed = value.trim();
@@ -134,38 +146,25 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
     };
   }, [siteKey]);
 
-  // Turnstileのトークンは使い捨て+5分で失効するため、
-  // エラーや警告で差し戻されたら「そのウィジェットだけ」リセットして新しいトークンを取り直す
+  // Turnstileのトークンは使い捨てのため、公開(post)がエラーで差し戻されたら
+  // 「そのウィジェットだけ」リセットして新しいトークンを取り直す
+  // (チェック(check)ではトークンを使わないので取り直さない。失効は refresh-expired で自動更新)
   useEffect(() => {
-    if ((state.error || state.warning) && widgetIdRef.current !== null) {
+    if (postFailed > 0 && widgetIdRef.current !== null) {
       try {
         window.turnstile?.reset(widgetIdRef.current);
       } catch {
         // ウィジェットが無ければ何もしない
       }
     }
-  }, [state]);
+  }, [postFailed]);
 
   return (
-    // 公開は編集・削除できないため、送信前にブラウザの確認ダイアログを挟む
-    // (要望テーマの方針)
-    // 警告を見て「このまま公開する」を選んだ再送信では、確認ダイアログは出さない
-    <form
-      ref={formRef}
-      action={formAction}
-      onSubmit={(e) => {
-        if (ackRef.current?.value === "1") return;
-        if (
-          !window.confirm(
-            "公開後のテーマと最初の意見は編集・削除できません。この内容で公開しますか?",
-          )
-        ) {
-          e.preventDefault();
-        }
-      }}
-      className="flex flex-col gap-4"
-    >
-      <input ref={ackRef} type="hidden" name="acknowledged" defaultValue="" />
+    // 公開は編集・削除できないため、公開ボタンではまず自動チェックだけを行い(intent=check)、
+    // その結果と「編集・削除できない」旨を SubmitReview でまとめて確認してから
+    // 公開する(intent=post で再送信)。要望テーマの方針で設けていた確認ダイアログはこれに統合した
+    <form ref={formRef} action={formAction} className="flex flex-col gap-4">
+      <input ref={intentRef} type="hidden" name="intent" defaultValue="check" />
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         async
@@ -225,7 +224,7 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
           value={description}
           onChange={(e) => {
             setDescription(e.target.value);
-            setWarning(null);
+            clearReview();
           }}
           className="w-full rounded-md border border-stone-500 bg-white px-3 py-2 text-sm"
         />
@@ -257,7 +256,7 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
           value={seeds}
           onChange={(e) => {
             setSeeds(e.target.value);
-            setWarning(null);
+            clearReview();
           }}
           className="w-full rounded-md border border-stone-500 bg-white px-3 py-2 text-sm"
         />
@@ -268,28 +267,37 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
       <TagPicker vocabulary={tagVocabulary} />
       <div ref={containerRef} />
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
-      {warning && (
-        <ModerationWarning
-          warning={warning}
+      {review && (
+        <SubmitReview
+          review={review}
           noun="テーマ"
           pending={pending}
+          note={reviewNote}
           onRewrite={() => {
-            setWarning(null);
+            clearReview();
             document.getElementById("title")?.focus();
           }}
-          onProceed={() => {
-            if (ackRef.current) ackRef.current.value = "1";
+          onConfirm={() => {
+            // bot対策の確認がまだ終わっていなければ送らない(送っても失敗するため)
+            const id = widgetIdRef.current;
+            if (id === null || !window.turnstile?.getResponse(id)) {
+              setReviewNote("bot対策の確認が終わるまで、少し待ってからもう一度押してください。");
+              return;
+            }
+            if (intentRef.current) intentRef.current.value = "post";
             formRef.current?.requestSubmit();
           }}
         />
       )}
-      <button
-        type="submit"
-        disabled={pending || warning !== null}
-        className="self-start rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
-      >
-        {pending ? "作成中..." : "テーマを公開する"}
-      </button>
+      {!review && (
+        <button
+          type="submit"
+          disabled={pending}
+          className="self-start rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+        >
+          {pending ? "チェック中..." : "テーマを公開する"}
+        </button>
+      )}
       <p className="text-xs text-stone-600">
         テーマは人による審査なしで即時公開されます(ルールに照らした自動チェックのみ)。まず新着タブに載り、{" "}
         {PROMOTION_MIN_PARTICIPANTS}人が投票すると人気タブにも表示されます。

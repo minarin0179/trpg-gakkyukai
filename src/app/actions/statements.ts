@@ -26,8 +26,8 @@ export async function createStatementAction(
 ): Promise<FormState> {
   const themeId = String(formData.get("themeId") ?? "");
   const text = String(formData.get("text") ?? "").trim();
-  // 自動チェックの警告を見たうえで「このまま投稿する」を選んだ再送信
-  const acknowledged = formData.get("acknowledged") === "1";
+  // check: 自動チェックだけ行い、結果を返す(保存しない)。post: 最終確認を経た投稿
+  const intent = formData.get("intent") === "post" ? "post" : "check";
 
   if (!isThemeId(themeId)) return { error: "不正なリクエストです" };
   if (text.length < 2 || text.length > STATEMENT_MAX) {
@@ -93,9 +93,11 @@ export async function createStatementAction(
     }
   }
 
-  // 自動チェック。投稿の上限より前に置き、警告で書き直すたびに投稿の枠を消費させない
+  // 自動チェック。投稿の上限より前に置き、書き直すたびに投稿の枠を消費させない
   // (問い合わせ自体の乱用は moderation_check で別に抑える)。
-  // チェックできなかったとき(null)は投稿を止めず「未判定」で通す
+  // チェックできなかったとき(null)は投稿を止めず「未判定」で通す。
+  // 最終確認後の post でも判定し直す(クライアントが返す判定は信用できないため。
+  // 判定は決定的なので、確認画面で見せた結果と同じになる)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
   const verdict = checkRate.ok ? await moderateStatement(targetTheme, text) : null;
   if (verdict?.verdict === "block") {
@@ -103,8 +105,12 @@ export async function createStatementAction(
       error: `この内容は投稿できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)。書き直してください`,
     };
   }
-  if (verdict?.verdict === "filter" && !acknowledged) {
-    return { warning: { items: [{ where: "", reasons: verdict.reasons }] } };
+  if (intent === "check") {
+    return {
+      review: {
+        items: verdict?.verdict === "filter" ? [{ where: "", reasons: verdict.reasons }] : [],
+      },
+    };
   }
 
   const rate = await checkAndRecordRate("statement_create", actorHash(participantId));
