@@ -13,7 +13,8 @@ import { moderateStatement, moderateTheme, type Verdict } from "./moderation";
 import { notifyAdmin } from "./notify";
 import { revalidateTheme, revalidateThemeLists } from "./revalidate";
 
-const CONCURRENCY = 8;
+// OpenAI の分あたりトークン上限(TPM)に当たらない並列数(1件約3,000トークン、8並列だと上限を超えた)
+const CONCURRENCY = 3;
 
 export type BackfillResult = {
   checked: number;

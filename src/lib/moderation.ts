@@ -60,6 +60,15 @@ export function moderateStatement(
   return decide("statement", buildStatementRequest(theme, text));
 }
 
+// タグ。意見と同じ問い(テーマの文脈つき)で判定する。タグはセーフフィルターで隠す仕組みを
+// 持たないので、呼び出し側は「問題なし」以外を追加させない
+export function moderateTag(
+  theme: { title: string; description?: string | null },
+  tag: string,
+): Promise<Verdict | null> {
+  return decide("statement", buildStatementRequest(theme, tag));
+}
+
 export function moderateTheme(theme: { title: string; description?: string | null }): Promise<Verdict | null> {
   return decide("theme", buildThemeRequest(theme));
 }

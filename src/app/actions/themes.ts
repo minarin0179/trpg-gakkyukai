@@ -14,7 +14,7 @@ import { checkAndRecordRate } from "@/lib/rate-limit";
 import { embedTexts } from "@/lib/embedding";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { findContentViolation } from "@/lib/content-filter";
-import { moderateStatement, moderateTheme, toModerationStatus, type Verdict } from "@/lib/moderation";
+import { moderateStatement, moderateTag, moderateTheme, toModerationStatus, type Verdict } from "@/lib/moderation";
 import { normalizeTag } from "@/lib/tags";
 import { isThemeId } from "@/lib/validate";
 import { getNextThemeSuggestion, type OtherTheme } from "@/lib/queries";
@@ -114,10 +114,30 @@ export async function createThemeAction(
   // ただし問い合わせの上限を超えたときは公開も断る(上限を使い切れば判定を飛ばせてしまうため)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
   if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
-  const [themeVerdict, ...seedVerdicts]: (Verdict | null)[] = await Promise.all([
+  // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存する。
+  // 形の不正なタグは黙って捨てる(テーマ公開自体は止めない)
+  const tagsRaw = String(formData.get("tags") ?? "");
+  const themeTagList = [...new Set(
+    tagsRaw
+      .split(",")
+      .map((t) => normalizeTag(t).tag)
+      .filter((t): t is string => !!t),
+  )].slice(0, TAGS_PER_THEME);
+  const [themeVerdict, ...restVerdicts]: (Verdict | null)[] = await Promise.all([
     moderateTheme({ title, description }),
     ...seeds.map((text) => moderateStatement({ title, description }, text)),
+    ...themeTagList.map((tag) => moderateTag({ title, description }, tag)),
   ]);
+  const seedVerdicts = restVerdicts.slice(0, seeds.length);
+  const tagVerdicts = restVerdicts.slice(seeds.length);
+  // タグはセーフフィルターで隠せないので、問題なし以外は外してもらう
+  const badTags = themeTagList.flatMap((tag, i) => {
+    const v = tagVerdicts[i];
+    return v && v.verdict !== "ok" ? [`「${tag}」(「${v.reasons.join("」「")}」の可能性)`] : [];
+  });
+  if (badTags.length > 0) {
+    return { error: `次のタグは付けられません: ${badTags.join("、")}。外すか別のタグにしてください` };
+  }
   const parts = [
     { where: "タイトル・説明", verdict: themeVerdict },
     ...seedVerdicts.map((verdict, i) => ({ where: `最初の意見の${i + 1}つ目`, verdict })),
@@ -180,16 +200,7 @@ export async function createThemeAction(
     seeds.map((text, i) => ({ themeId: id, text, participantId, ...moderationColumns(seedVerdicts[i]) })),
   );
 
-  // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存。
-  // 不正なタグは黙って捨てる(テーマ公開自体は止めない)
-  const tagsRaw = String(formData.get("tags") ?? "");
-  const themeTagList = [...new Set(
-    tagsRaw
-      .split(",")
-      .map((t) => normalizeTag(t).tag)
-      .filter((t): t is string => !!t),
-  )].slice(0, TAGS_PER_THEME);
-  // こちらも一括INSERT。往復回数を減らす(DBとは1クエリ=1往復)
+  // タグ(自動チェック済み)。こちらも一括INSERT。往復回数を減らす(DBとは1クエリ=1往復)
   if (themeTagList.length > 0) {
     await db
       .insert(themeTags)
@@ -227,7 +238,7 @@ export async function addThemeTagAction(
   if (!tag) return { ok: false, error: error ?? "追加できませんでした" };
 
   const [theme] = await db
-    .select({ status: themes.status })
+    .select({ status: themes.status, title: themes.title, description: themes.description })
     .from(themes)
     .where(eq(themes.id, themeId));
   if (!theme || theme.status !== "active") return { ok: false, error: "テーマが見つかりません" };
@@ -247,6 +258,20 @@ export async function addThemeTagAction(
     .where(and(eq(themeTags.themeId, themeId), sql`lower(${themeTags.tag}) = lower(${tag})`))
     .limit(1);
   if (dup) return { ok: false, error: "同じタグがすでに付いています" };
+
+  // 自動チェック。タグはセーフフィルターで隠せないので、問題なし以外は追加しない。
+  // 判定APIに届かなかったときは通す(意見と同じ fail-open)。上限超過は断る(statements.ts と同じ理由)
+  const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
+  if (!checkRate.ok) {
+    return { ok: false, error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  }
+  const verdict = await moderateTag({ title: theme.title, description: theme.description }, tag);
+  if (verdict && verdict.verdict !== "ok") {
+    return {
+      ok: false,
+      error: `このタグは追加できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)`,
+    };
+  }
 
   const participantId = await getOrCreateParticipantId();
   const rate = await checkAndRecordRate("tag_add", actorHash(participantId), undefined, themeId);
