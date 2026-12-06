@@ -18,7 +18,7 @@ const MAX_AGE_SEC = 60 * 60 * 24 * 400; // ブラウザの上限(400日)。切�
 
 // オン用・オフ用に描き分けているページ。切り替えたらページごと読み込み直す
 // (表示中のページと、ブラウザが先読みしたページを、新しい設定の版に取り替えるため)
-const VARIANT_PATH = /^\/t\/[^/]+\/?$/;
+const VARIANT_PATH = /^\/(t\/[^/]+(\/report)?\/?)?$/; // トップ・テーマページ・結果レポート
 
 // 保存値の解釈(テスト対象)。明示的に "off" にしたときだけオフ
 export function parseSafeFilter(raw: string | null): boolean {

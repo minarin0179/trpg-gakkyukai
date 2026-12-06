@@ -20,7 +20,7 @@ export default function robots(): MetadataRoute.Robots {
           "/themes/search",
           "/themes/random",
           "/themes/shuffle",
-          "/sf-off/",
+          "/sf-off",
           "/api/",
           "/admin",
         ],

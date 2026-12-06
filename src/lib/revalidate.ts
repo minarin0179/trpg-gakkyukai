@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 export function revalidateTheme(themeId: string): void {
   revalidatePath(`/t/${themeId}`);
   revalidatePath(`/sf-off/t/${themeId}`);
+  revalidatePath(`/sf-off/t/${themeId}/report`);
   revalidatePath(`/t/${themeId}/report`);
 }
 

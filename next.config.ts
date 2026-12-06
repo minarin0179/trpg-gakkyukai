@@ -38,12 +38,16 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        {
-          source: "/t/:id",
-          // 名前は src/lib/safe-filter-cookie.ts と揃える
-          has: [{ type: "cookie", key: "gk_safe_filter", value: "off" }],
-          destination: "/sf-off/t/:id",
-        },
+        // 名前は src/lib/safe-filter-cookie.ts と揃える
+        ...[
+          ["/", "/sf-off"],
+          ["/t/:id", "/sf-off/t/:id"],
+          ["/t/:id/report", "/sf-off/t/:id/report"],
+        ].map(([source, destination]) => ({
+          source,
+          has: [{ type: "cookie" as const, key: "gk_safe_filter", value: "off" }],
+          destination,
+        })),
       ],
       afterFiles: [],
       fallback: [],
