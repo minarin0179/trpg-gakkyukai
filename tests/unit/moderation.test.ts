@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildStatementRequest,
+  buildThemeRequest,
+  classify,
+  TIERS,
+  BLOCK_THRESHOLD,
+  FILTER_THRESHOLD,
+} from "@/lib/moderation-prompt";
+import { REMOVAL_CRITERIA, TOPIC_NG } from "@/lib/rules";
+import { parseSafeFilter } from "@/lib/safe-filter";
+
+test("問いはルールの数だけ作り、名前で引ける", () => {
+  const s = buildStatementRequest({ title: "T" }, "X");
+  assert.equal(s.questions.length, REMOVAL_CRITERIA.length + 1); // +テーマと無関係
+  const t = buildThemeRequest({ title: "T" });
+  assert.equal(t.questions.length, REMOVAL_CRITERIA.length + TOPIC_NG.length);
+  // 判定に使う問いが、実際に送る問いに含まれている(rules.ts の並び替えや削除で壊れない)
+  for (const kind of ["statement", "theme"] as const) {
+    const names = new Set((kind === "statement" ? s : t).questions.map((q) => q.name));
+    for (const name of [...Object.keys(TIERS[kind].block), ...Object.keys(TIERS[kind].filter)]) {
+      assert.ok(names.has(name), `${kind}: ${name}`);
+    }
+  }
+});
+
+test("ルールの文面と補足がそのまま判定基準に入る", () => {
+  const { input } = buildStatementRequest({ title: "T" }, "X");
+  for (const c of REMOVAL_CRITERIA) {
+    assert.ok(input.includes(c.detail), c.label);
+    if ("guidance" in c) assert.ok(input.includes(c.guidance), c.label);
+  }
+});
+
+test("テーマの説明は空なら入れない", () => {
+  assert.ok(buildStatementRequest({ title: "T", description: " " }, "X").input.endsWith("テーマ: T\n投稿された意見: X"));
+  assert.ok(
+    buildStatementRequest({ title: "T", description: "D" }, "X").input.endsWith(
+      "テーマ: T\nテーマの説明: D\n投稿された意見: X",
+    ),
+  );
+  assert.ok(buildThemeRequest({ title: "T", description: "" }).input.endsWith("(タイトルと説明):\nT"));
+  assert.ok(buildThemeRequest({ title: "T", description: "D" }).input.endsWith("(タイトルと説明):\nT\nD"));
+});
+
+test("classify: 投稿不可が最優先、次にフィルター", () => {
+  const block = Object.keys(TIERS.statement.block)[0];
+  const filter = Object.keys(TIERS.statement.filter)[0];
+  assert.deepEqual(classify("statement", {}), { verdict: "ok", reasons: [] });
+  assert.equal(classify("statement", { [filter]: FILTER_THRESHOLD }).verdict, "filter");
+  assert.equal(classify("statement", { [filter]: FILTER_THRESHOLD - 0.01 }).verdict, "ok");
+  assert.equal(classify("statement", { [block]: BLOCK_THRESHOLD, [filter]: 1 }).verdict, "block");
+  // 投稿不可の区分も、しきい値未満ならフィルターにはしない
+  assert.equal(classify("statement", { [block]: 0.89 }).verdict, "ok");
+});
+
+test("classify: 判定に使わない区分(ネタバレ・スパム・無関係)は無視する", () => {
+  const probs = { rule4: 1, rule7: 1, offtopic: 1 };
+  assert.equal(classify("statement", probs).verdict, "ok");
+  assert.equal(classify("theme", { topic2: 1, topic4: 1 }).verdict, "ok");
+  assert.equal(classify("theme", { topic0: 0.8 }).verdict, "filter");
+  assert.equal(classify("theme", { topic3: 0.95 }).verdict, "block");
+});
+
+test("parseSafeFilter: 明示的にオフにしたときだけオフ", () => {
+  assert.equal(parseSafeFilter(null), true);
+  assert.equal(parseSafeFilter("on"), true);
+  assert.equal(parseSafeFilter("off"), false);
+});

@@ -4,7 +4,7 @@ import { db } from "@/db";
 // 「ほかのテーマ」(テーマページ下部)と「次のテーマ」(投票完了時)の候補。
 // 選び方はランダム。タグの近さや人気で選ぶ案も試したが、同系統のテーマに偏りやすく、
 // 選出理由を見せる意味も薄かったため、既存の「ランダムに開く」と同じ考え方に揃えた。
-// 除外: 現在のテーマ、参加者(cookie)が既に投票したテーマ(participantId が null なら除外なし)。
+// 除外: 現在のテーマ、セーフフィルターの対象(おすすめ枠には全員に対して出さない)、参加者(cookie)が既に投票したテーマ(participantId が null なら除外なし)。
 // テーブルは数百行なので order by random() で十分。表示用の件数は選ばれた行にだけ付ける
 
 export type OtherTheme = {
@@ -29,6 +29,7 @@ export async function getRandomOtherThemes(
       select t.id, t.title
       from themes t
       where t.status = 'active'
+        and t.moderation <> 'filtered'
         and t.id <> ${currentThemeId}
         and not exists (
           select 1 from votes v

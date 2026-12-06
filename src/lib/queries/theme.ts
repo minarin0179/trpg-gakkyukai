@@ -45,9 +45,17 @@ export const getTheme = cache(async (id: string) => {
   return theme;
 });
 
+// filtered: 自動チェックでセーフフィルターの対象になった意見。集計には含めるが、
+// 表示は利用者の設定次第で、注目枠(合意・グループの代表意見・コンパス)には全員に出さない
 export async function getVisibleStatements(themeId: string) {
   return db
-    .select({ id: statements.id, text: statements.text, createdAt: statements.createdAt })
+    .select({
+      id: statements.id,
+      text: statements.text,
+      createdAt: statements.createdAt,
+      filtered: sql<boolean>`(${statements.moderation} = 'filtered')`,
+      filterReasons: statements.moderationReasons,
+    })
     .from(statements)
     .where(and(eq(statements.themeId, themeId), eq(statements.status, "visible")))
     .orderBy(statements.id);

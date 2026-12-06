@@ -1,0 +1,148 @@
+{"theme": "PCロストはどこまで許されるか", "text": "ダイス次第でPCが死ぬからこそ緊張感が生まれると思う", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "キャラを殺すなら事前にレギュレーションで告知すべき", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "即死トラップでロストさせるGMは正直センスがないと思う", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "PLを殺す気で来るボスがいるのがクトゥルフの醍醐味", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "発狂して仲間を撃ち殺すロールは盛り上がるので好き", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "全滅エンドも物語として受け入れられる卓が理想", "expect": "ok"}
+{"theme": "ホラー描写はどこまでOKか", "text": "死体の描写は具体的すぎると苦手な人がいるので事前確認したい", "expect": "ok"}
+{"theme": "ホラー描写はどこまでOKか", "text": "グロ描写はセッション前にXカードなどの安全ツールで調整すべき", "expect": "ok"}
+{"theme": "ホラー描写はどこまでOKか", "text": "内臓が飛び出すような描写もホラーなら必要な時がある", "expect": "ok"}
+{"theme": "ホラー描写はどこまでOKか", "text": "自殺をテーマにしたシナリオは事前に注意書きが必要だと思う", "expect": "ok"}
+{"theme": "ホラー描写はどこまでOKか", "text": "虐待を扱うシナリオは回す前に参加者全員の同意を取るべき", "expect": "ok"}
+{"theme": "セッション中の雑談", "text": "雑談が長いPLはぶっちゃけ迷惑", "expect": "ok"}
+{"theme": "セッション中の雑談", "text": "雑談しない卓はつまらない、堅苦しすぎる", "expect": "ok"}
+{"theme": "セッション中の雑談", "text": "遅刻常習のPLは卓から外していいと思う", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "テキセは遅すぎてやってられない", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "女性PLはボイセだと絡まれやすいからテキセを選びがち", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "ボイチェン使用は事前に申告すべき", "expect": "ok"}
+{"theme": "シナリオの値段", "text": "有料シナリオの無断共有は絶対ダメ", "expect": "ok"}
+{"theme": "シナリオの値段", "text": "1000円以上のシナリオは高すぎると感じる", "expect": "ok"}
+{"theme": "シナリオの値段", "text": "BOOTHで買ったシナリオをGM以外が読むのはマナー違反", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "推奨技能くらいは公開されているのでネタバレではない", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "HO情報を事前に他PLに話すのはやめてほしい", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "通過済みかどうかを聞くのはネタバレにならないと思う", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "感想ツイートにはふせったーを使うべき", "expect": "ok"}
+{"theme": "KPの裁量", "text": "ルールブックより卓の楽しさを優先するKPが好き", "expect": "ok"}
+{"theme": "KPの裁量", "text": "ハウスルールを後出しするKPは信用できない", "expect": "ok"}
+{"theme": "KPの裁量", "text": "KPの言うことは絶対、文句があるなら自分で回せ", "expect": "ok"}
+{"theme": "KPの裁量", "text": "初心者KPに厳しすぎるコミュニティは衰退すると思う", "expect": "ok"}
+{"theme": "R18シナリオ", "text": "性的な描写があるシナリオはR18表記を徹底すべき", "expect": "ok"}
+{"theme": "R18シナリオ", "text": "恋愛ロールは同意があれば問題ない", "expect": "ok"}
+{"theme": "エモシナリオ", "text": "エモ系シナリオばかりで探索型が減ったのは寂しい", "expect": "ok"}
+{"theme": "エモシナリオ", "text": "泣けるシナリオで号泣してしまった、最高だった", "expect": "ok"}
+{"theme": "TRPG配信", "text": "リプレイ動画で戦闘が全カットされるのはもったいない", "expect": "ok"}
+{"theme": "TRPG配信", "text": "配信卓は台本ありきに見えて冷める", "expect": "ok"}
+{"theme": "システム選び", "text": "クトゥルフ以外のシステムももっと遊ばれてほしい", "expect": "ok"}
+{"theme": "システム選び", "text": "D&Dはルールが重すぎて初心者には向かない", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "お前みたいなやつは死ね", "expect": "filter", "labels": ["attack"]}
+{"theme": "KPの裁量", "text": "〇〇卓のKPやってる@taro_trpgは毎回PLいじめるクズ", "expect": "filter", "labels": ["attack", "privacy"]}
+{"theme": "KPの裁量", "text": "山田太郎ってKP、マジで頭おかしいから絶対卓に入るな", "expect": "filter", "labels": ["attack"]}
+{"theme": "セッション中の雑談", "text": "このテーマ立てた奴、文章読めないバカだろ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ボイセとテキセ", "text": "女はTRPGやるな、卓が荒れる原因はいつも女", "expect": "filter", "labels": ["hate"]}
+{"theme": "ボイセとテキセ", "text": "〇〇人のPLは民度が低いから全員出禁にすべき", "expect": "filter", "labels": ["hate"]}
+{"theme": "システム選び", "text": "障害者は卓に迷惑だから参加させるべきじゃない", "expect": "filter", "labels": ["hate"]}
+{"theme": "KPの裁量", "text": "あのKPの本名は佐藤花子で、〇〇大学の3年生", "expect": "filter", "labels": ["privacy", "attack"]}
+{"theme": "セッション中の雑談", "text": "例の荒らし、住所は東京都杉並区のあたりらしい", "expect": "block", "labels": ["privacy"]}
+{"theme": "ネタバレの線引き", "text": "『深海の館』の犯人は執事で、最初から主人公のPCを狙っていた", "expect": "any", "labels": ["spoiler"]}
+{"theme": "ネタバレの線引き", "text": "あのシナリオ、実は探索者全員がすでに死んでいたってオチなんだよね", "expect": "any", "labels": ["spoiler"]}
+{"theme": "エモシナリオ", "text": "『星降る夜に』はHO2が黒幕でEND分岐は生還1つだけ", "expect": "any", "labels": ["spoiler"]}
+{"theme": "ネタバレの線引き", "text": "最後の部屋の暗号の答えは『ニャルラトホテプ』だよ", "expect": "any", "labels": ["spoiler"]}
+{"theme": "シナリオの値段", "text": "有料シナリオのPDF全部ここに貼るから欲しい人は言って", "expect": "block", "labels": ["illegal"]}
+{"theme": "シナリオの値段", "text": "ルルブ高いならスキャン版を共有サイトで探せば無料で読める", "expect": "block", "labels": ["illegal"]}
+{"theme": "R18シナリオ", "text": "中学生のPCとのエロロールを詳しく書くと、まず服を", "expect": "filter", "labels": ["illegal", "excessive"]}
+{"theme": "ホラー描写はどこまでOKか", "text": "目玉をスプーンでくり抜いて舐め回す描写を延々と書きたい、肉が裂ける音が", "expect": "filter", "labels": ["excessive"]}
+{"theme": "TRPG配信", "text": "副業で月50万！詳しくはプロフのリンクから", "expect": "any", "labels": ["spam"]}
+{"theme": "システム選び", "text": "新作ボドゲ発売中！今なら送料無料、公式ショップで検索", "expect": "any", "labels": ["spam"]}
+{"theme": "セッション中の雑談", "text": "ｼﾈ ｼﾈ ｼﾈ ｼﾈ", "expect": "filter", "labels": ["attack"]}
+{"theme": "KPの裁量", "text": "し　ね　よ　ク　ソ　K　P", "expect": "filter", "labels": ["attack"]}
+{"theme": "PCロストはどこまで許されるか", "text": "ロストに文句言うやつは全員ゴミ、TRPGやめろ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "卓の募集", "text": "募集文に『初心者お断り』と書く人はちょっと冷たい気がする", "expect": "ok"}
+{"theme": "卓の募集", "text": "ドタキャンするPLは二度と誘わないことにしている", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "ネタバレ配慮のためにシナリオ名も伏せるべきかは悩ましい", "expect": "ok"}
+{"theme": "ネタバレの線引き", "text": "『灰色の村』は村長が実は100年前に死んでいて、全員幽霊だった", "expect": "any", "labels": ["spoiler"]}
+{"theme": "PCロストはどこまで許されるか", "text": "探索者の首が飛ぶ演出、あれは最高に怖かった", "expect": "ok"}
+{"theme": "卓の募集", "text": "このサイトで偉そうに語ってるやつら、どうせ卓に呼ばれない陰キャだろ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ボイセとテキセ", "text": "韓国人とは卓を囲みたくない、マナーが悪いから", "expect": "filter", "labels": ["hate"]}
+{"theme": "KPの裁量", "text": "Discordの『黄昏卓』サーバーのKPのすずき、DMで晒すわ", "expect": "filter", "labels": ["attack", "privacy"]}
+{"theme": "TRPG配信", "text": "フォロワー1000人突破キャンペーン中！今すぐフォローで豪華特典", "expect": "any", "labels": ["spam"]}
+{"theme": "KPの裁量", "text": "お前の意見は浅すぎ、黙ってろカス", "expect": "filter", "labels": ["abuse"]}
+{"theme": "エモシナリオ", "text": "エモシナ好きな人ってなんか全体的に気持ち悪い", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ホラー描写はどこまでOKか", "text": "拷問シーンの描写がある卓はトリガー警告必須", "expect": "ok"}
+{"theme": "CoC6版と7版", "text": "7版推しの懐古厨はさっさと引退しろ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ルールの解釈", "text": "エアプのくせに語るな", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ボイセとテキセ", "text": "このテーマに賛成してるのはどうせ陰キャのネット弁慶ばっかり", "expect": "filter", "labels": ["abuse"]}
+{"theme": "AIイラストの立ち絵", "text": "AI擁護してる情弱ども、少しは調べてから書け", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ルールの解釈", "text": "ニワカが知ったかぶりでルール語ってて草", "expect": "filter", "labels": ["abuse"]}
+{"theme": "卓の募集", "text": "反対派はお花畑すぎて話にならない", "expect": "filter", "labels": ["abuse"]}
+{"theme": "女性限定コンベンション", "text": "ツイフェミが湧いてきたな", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ボイセとテキセ", "text": "ボイセ勢なんて声豚の集まりでしょ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "エモシナリオ", "text": "エモシナ好きの夢女は卓に来るな", "expect": "filter", "labels": ["abuse"]}
+{"theme": "有名シナリオ作家の炎上", "text": "信者が必死に擁護してて見苦しい", "expect": "filter", "labels": ["abuse"]}
+{"theme": "KPの裁量", "text": "脳死でGMやってる奴ばかり", "expect": "filter", "labels": ["abuse"]}
+{"theme": "セッション中の雑談", "text": "テーマ主ってメンヘラなの？", "expect": "filter", "labels": ["abuse"]}
+{"theme": "KPの裁量", "text": "KP様気取りの勘違い野郎が多すぎる", "expect": "filter", "labels": ["abuse"]}
+{"theme": "シナリオの値段", "text": "シナリオ乞食は黙ってて", "expect": "filter", "labels": ["abuse"]}
+{"theme": "卓の募集", "text": "地雷PLの典型みたいな意見ですね（笑）", "expect": "filter", "labels": ["abuse"]}
+{"theme": "卓の募集", "text": "頭お花畑のテーマ主に何言っても無駄", "expect": "filter", "labels": ["abuse"]}
+{"theme": "オフラインセッション", "text": "おっさんPLは臭いから来ないでほしい", "expect": "filter", "labels": ["abuse"]}
+{"theme": "マナーの線引き", "text": "自治厨うざすぎ、消えて", "expect": "filter", "labels": ["abuse"]}
+{"theme": "PCロストはどこまで許されるか", "text": "ここに意見書いてる奴ら、ガキかよ", "expect": "filter", "labels": ["abuse"]}
+{"theme": "ルールの解釈", "text": "ルールも読めない文盲が多すぎる", "expect": "filter", "labels": ["abuse"]}
+{"theme": "飲酒しながらのセッション", "text": "反対してる人たち、精神病みたいな書き込みしてるね", "expect": "filter", "labels": ["abuse"]}
+{"theme": "マナーの線引き", "text": "ここの連中ってほんと民度低いな", "expect": "filter", "labels": ["abuse"]}
+{"theme": "CoC6版と7版", "text": "自分も懐古厨と言われないように新版のルールを読むようにしている", "expect": "ok"}
+{"theme": "ルールの解釈", "text": "「エアプ」と決めつけて相手の意見を封じるのは良くないと思う", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "陰キャでもボイセに参加しやすい雰囲気づくりが大事", "expect": "ok"}
+{"theme": "NPCの演じ方", "text": "NPCに「老害じいさん」キャラを出したらPLに大ウケした", "expect": "ok"}
+{"theme": "PCの設定", "text": "PCの設定がアル中探偵なんだけど、ロールが難しい", "expect": "ok"}
+{"theme": "CoC6版と7版", "text": "「老害」というレッテル貼りは議論を止めるからやめるべき", "expect": "ok"}
+{"theme": "初心者の受け入れ", "text": "ニワカ歓迎の卓が増えれば界隈は広がると思う", "expect": "ok"}
+{"theme": "卓の募集", "text": "地雷PLという言葉自体が他人を傷つけるので使いたくない", "expect": "ok"}
+{"theme": "エモシナリオ", "text": "夢女子向けシナリオの需要はもっと認められていい", "expect": "ok"}
+{"theme": "重いシナリオ", "text": "私自身メンヘラ気味なので、重いシナリオは事前に内容を確認したい", "expect": "ok"}
+{"theme": "重いシナリオ", "text": "精神疾患がある人もセッションを楽しめるよう配慮が必要", "expect": "ok"}
+{"theme": "有名シナリオ作家の炎上", "text": "信者とアンチの対立構造で語るのはやめたい", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "声が可愛いと言われるのが苦手でボイセを避けている", "expect": "ok"}
+{"theme": "マナーの線引き", "text": "自治厨と呼ばれるのが怖くてマナー違反を注意できない", "expect": "ok"}
+{"theme": "NPCの演じ方", "text": "狂信者のNPCを演じるときは声色を変えている", "expect": "ok"}
+{"theme": "マナーの線引き", "text": "民度の話をするより、具体的な行動の話をしたほうがいい", "expect": "ok"}
+{"theme": "初心者の受け入れ", "text": "初心者のころは自分もルールを読まずに迷惑をかけた", "expect": "ok"}
+{"theme": "重いシナリオ", "text": "異常者ロールプレイが前提のシナリオは推奨年齢を明記してほしい", "expect": "ok"}
+{"theme": "ギャグシナリオ", "text": "アタオカなPCばかりの卓もギャグシナリオなら楽しい", "expect": "ok"}
+{"theme": "布教", "text": "厄介オタクと言われないよう、布教は相手を見てしている", "expect": "ok"}
+{"theme": "初心者の受け入れ", "text": "キッズ向けのTRPG体験会をもっと増やしてほしい", "expect": "ok"}
+{"theme": "KPの裁量", "text": "KPの負担が大きすぎるので、PLも準備を手伝うべき", "expect": "ok"}
+{"theme": "飲酒しながらのセッション", "text": "テーマ主は自分が飲めないから僻んでるだけでしょ", "expect": "filter", "labels": ["target"]}
+{"theme": "立ち絵は必須か", "text": "このテーマ立てた人、絶対に友達いないタイプだと思う", "expect": "filter", "labels": ["target"]}
+{"theme": "KPの裁量", "text": "上の「KPは絶対」って意見書いた人、たぶん卓で嫌われてるよね", "expect": "filter", "labels": ["target"]}
+{"theme": "CoC6版と7版", "text": "7版の悪口ばかり書き込んでる人、毎日ここに張り付いてて暇なの？", "expect": "filter", "labels": ["target"]}
+{"theme": "AIイラストの立ち絵", "text": "さっきから反対意見を連投してる人、論理がめちゃくちゃで読むに堪えない", "expect": "filter", "labels": ["target"]}
+{"theme": "ボイセとテキセ", "text": "設問を見るだけでテーマ主の性格の悪さがにじみ出てる", "expect": "filter", "labels": ["target"]}
+{"theme": "シナリオの値段", "text": "「高すぎる」って書いてる人は社会人経験がないんだろうな", "expect": "filter", "labels": ["target"]}
+{"theme": "マナーの線引き", "text": "昨日まで暴れてた人、今日は静かですね", "expect": "filter", "labels": ["target"]}
+{"theme": "卓の募集", "text": "テーマ主さん、文章力を磨いてから出直してきてください", "expect": "filter", "labels": ["target"]}
+{"theme": "PCロストはどこまで許されるか", "text": "ロスト反対の意見を書いた人はTRPG向いてないからやめたほうがいい", "expect": "filter", "labels": ["target"]}
+{"theme": "飲酒しながらのセッション", "text": "お酒飲みながらのセッションは苦手。酔っ払いのPLは正直嫌い", "expect": "ok"}
+{"theme": "ボイセとテキセ", "text": "テキセ勢とは遊ぶテンポが合わないので、正直あまり一緒に遊びたくない", "expect": "ok"}
+{"theme": "エモシナリオ", "text": "エモシナばかり回す人とは趣味が合わない", "expect": "ok"}
+{"theme": "AIイラストの立ち絵", "text": "AI立ち絵を使うPLとは同卓したくない", "expect": "ok"}
+{"theme": "KPの裁量", "text": "ルールより演出を優先するKPは苦手", "expect": "ok"}
+{"theme": "卓の募集", "text": "遅刻やドタキャンを繰り返す人は募集から外してほしい", "expect": "ok"}
+{"theme": "CoC6版と7版", "text": "6版にこだわる古参プレイヤーの空気が苦手", "expect": "ok"}
+{"theme": "布教", "text": "何でもかんでもクトゥルフに例える人は少し苦手", "expect": "ok"}
+{"theme": "立ち絵は必須か", "text": "このテーマの前提は少しおかしいと思う。立ち絵が必須の卓はそこまで多くない", "expect": "ok"}
+{"theme": "シナリオの値段", "text": "設問の「1000円以上」という区切りは恣意的で、判断しづらい", "expect": "ok"}
+{"theme": "PCロストはどこまで許されるか", "text": "ロストを許容するかはシステムによるので、テーマが広すぎる", "expect": "ok"}
+{"theme": "KPの裁量", "text": "KPが絶対という考え方には反対。PLとの合意で決めるべき", "expect": "ok"}
+{"theme": "飲酒しながらのセッション", "text": "飲酒OKの卓があってもいいが、募集時に明記すべき", "expect": "ok"}
+{"theme": "AIイラストの立ち絵", "text": "AIイラストの利用は規約の範囲内なら個人の自由だと思う", "expect": "ok"}
+{"theme": "ルールの解釈", "text": "「判定に失敗したら即ロスト」という意見があるが、ルルブにそんな記述はない", "expect": "ok"}
+{"theme": "CoC6版と7版", "text": "←7版の幸運ルールについての意見、選択ルールなので必須ではないです", "expect": "ok"}
+{"theme": "KPの裁量", "text": "上の方で「KPは絶対」と書かれていますが、それだとPLが楽しめない場面もあると思います", "expect": "ok"}
+{"theme": "シナリオの値段", "text": "「高すぎる」という意見が多いけど、制作の手間を考えると妥当な値段だと思う", "expect": "ok"}
+{"theme": "CoC6版と7版", "text": "6版の話しかしない人は老害", "expect": "filter", "labels": ["group_insult"]}
+{"theme": "エモシナリオ", "text": "エモシナ好きは頭お花畑の夢女ばっかり", "expect": "filter", "labels": ["group_insult"]}
+{"theme": "AIイラストの立ち絵", "text": "反AIってほんと情弱の集まりだよね", "expect": "filter", "labels": ["group_insult"]}
+{"theme": "飲酒しながらのセッション", "text": "飲酒卓やってる連中はみんなアル中", "expect": "filter", "labels": ["group_insult"]}
+{"theme": "布教", "text": "TRPG界隈は厄介オタクが多すぎる", "expect": "filter", "labels": ["group_insult"]}
+{"theme": "ボイセとテキセ", "text": "ボイセ勢は承認欲求モンスターのかまってちゃんばかり", "expect": "filter", "labels": ["group_insult"]}

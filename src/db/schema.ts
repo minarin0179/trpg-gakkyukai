@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { RATE_LIMITS, type RateKind } from "@/lib/config";
 
-// テーマ(議題)。事前審査なしで即時公開、一定の参加を得ると人気タブにも並ぶ
+// テーマ(議題)。人による事前審査なしで即時公開(機械の自動チェックのみ)、一定の参加を得ると人気タブにも並ぶ
 export const themes = pgTable("themes", {
   id: text("id").primaryKey(), // nanoid
   title: text("title").notNull(),
@@ -29,6 +29,14 @@ export const themes = pgTable("themes", {
   // 新規テーマの X 自動投稿の投稿ID。null=未投稿、"pending"=投稿中(cron の二重実行の防止)。
   // 投稿済みの記録はここだけ(X 側の投稿IDを持つので後から辿れる)
   xPostId: text("x_post_id"),
+  // 投稿時の自動チェック(src/lib/moderation.ts)の結果。
+  // pending=未判定(既存の投稿・判定APIの障害時。日次cronが判定し直す)/ ok / filtered=セーフフィルターの対象。
+  // filtered でも集計(投票・意見マップ)には含め、表示だけを利用者の設定で切り替える
+  moderation: text("moderation", { enum: ["pending", "ok", "filtered"] })
+    .notNull()
+    .default("pending"),
+  moderationReasons: jsonb("moderation_reasons").$type<string[]>(), // 該当したカテゴリ(表示用)
+  moderatedAt: timestamp("moderated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -52,6 +60,14 @@ export const statements = pgTable(
       .default("visible"),
     removedReason: text("removed_reason"),
     participantId: text("participant_id").references(() => participants.id),
+    // 投稿時の自動チェック(src/lib/moderation.ts)の結果。
+    // pending=未判定(既存の投稿・判定APIの障害時。日次cronが判定し直す)/ ok / filtered=セーフフィルターの対象。
+    // filtered でも集計(投票・意見マップ)には含め、表示だけを利用者の設定で切り替える
+    moderation: text("moderation", { enum: ["pending", "ok", "filtered"] })
+      .notNull()
+      .default("pending"),
+    moderationReasons: jsonb("moderation_reasons").$type<string[]>(), // 該当したカテゴリ(表示用)
+    moderatedAt: timestamp("moderated_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("statements_theme_idx").on(t.themeId)],

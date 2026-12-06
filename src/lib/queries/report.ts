@@ -14,12 +14,14 @@ export async function getStatementVoteStats(themeId: string) {
       agree: sql<number>`count(*) filter (where ${votes.value} = 1)::int`,
       disagree: sql<number>`count(*) filter (where ${votes.value} = -1)::int`,
       pass: sql<number>`count(*) filter (where ${votes.value} = 0)::int`,
+      filtered: sql<boolean>`(${statements.moderation} = 'filtered')`,
+      filterReasons: statements.moderationReasons,
     })
     .from(statements)
     // themeIdも結合条件に入れる(多重防御。他テーマ名義で入った票を集計に混ぜない)
     .leftJoin(votes, and(eq(votes.statementId, statements.id), eq(votes.themeId, themeId)))
     .where(and(eq(statements.themeId, themeId), eq(statements.status, "visible")))
-    .groupBy(statements.id, statements.text)
+    .groupBy(statements.id, statements.text, statements.moderation, statements.moderationReasons)
     .orderBy(statements.id);
 }
 

@@ -1,0 +1,134 @@
+"use client";
+
+// セーフフィルターまわりの表示部品。設定そのものは src/lib/safe-filter.ts。
+// フィルター対象かどうかはサーバーが判定済み(moderation 列)で、ここでは
+// 利用者の設定に応じて出し分けるだけ(ページ本体はISRで全員共通のため)。
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
+
+// 設定の切り替え(/about とテーマ一覧に置く)
+export function SafeFilterToggle() {
+  const on = useSafeFilter();
+  return (
+    <label className="flex cursor-pointer items-start gap-2 text-sm leading-relaxed">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => setSafeFilter(e.target.checked)}
+        className="mt-1"
+      />
+      <span>
+        セーフフィルターを使う
+        <span className="block text-xs text-stone-600">
+          自動チェックで攻撃的・不快と判定された投稿を表示しません(この端末だけの設定です)
+        </span>
+      </span>
+    </label>
+  );
+}
+
+// 一覧の末尾などに出す「N件を非表示にしています」の案内。対象が無ければ何も出さない
+export function SafeFilterNotice({ count, noun = "件" }: { count: number; noun?: string }) {
+  const on = useSafeFilter();
+  if (count === 0) return null;
+  return (
+    <p className="text-center text-xs text-stone-500">
+      {on
+        ? `セーフフィルターにより${count}${noun}を非表示にしています。`
+        : `セーフフィルターの対象${count}${noun}を表示しています。`}
+      <button
+        type="button"
+        onClick={() => setSafeFilter(!on)}
+        className="ml-1 underline decoration-stone-400 underline-offset-2 hover:text-stone-700"
+      >
+        {on ? "表示する" : "非表示に戻す"}
+      </button>
+      <Link href="/about#safe-filter" className="ml-2 underline decoration-stone-400 underline-offset-2">
+        セーフフィルターとは
+      </Link>
+    </p>
+  );
+}
+
+// フィルター対象であることを示す小さな印(フィルターをオフにして見ている人向け)
+export function FilteredBadge({ reasons }: { reasons?: string[] | null }) {
+  return (
+    <span className="inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900">
+      フィルター対象{reasons && reasons.length > 0 ? `: ${reasons.join("・")}` : ""}
+    </span>
+  );
+}
+
+// サーバー描画した要素のうち、フィルター対象のものをオンの間だけ隠す
+export function SafeFilterHidden({
+  filtered,
+  reasons,
+  children,
+}: {
+  filtered: boolean;
+  reasons?: string[] | null;
+  children: ReactNode;
+}) {
+  const on = useSafeFilter();
+  if (!filtered) return <>{children}</>;
+  if (on) return null;
+  return (
+    <div>
+      <FilteredBadge reasons={reasons} />
+      {children}
+    </div>
+  );
+}
+
+// フィルター対象のテーマを開いたとき、オンなら中身の代わりに案内を出す。
+// 「このテーマを表示する」はこのページを開いている間だけ有効(設定は変えない)
+export function FilteredThemeGate({
+  filtered,
+  reasons,
+  children,
+}: {
+  filtered: boolean;
+  reasons?: string[] | null;
+  children: ReactNode;
+}) {
+  const on = useSafeFilter();
+  const [revealed, setRevealed] = useState(false);
+  if (!filtered) return <>{children}</>;
+  if (!on || revealed) {
+    return (
+      <>
+        <div className="mb-3">
+          <FilteredBadge reasons={reasons} />
+        </div>
+        {children}
+      </>
+    );
+  }
+  return (
+    <div className="rounded-lg border border-stone-400 bg-white p-6 text-sm leading-relaxed">
+      <p className="font-semibold">このテーマはセーフフィルターで非表示になっています</p>
+      <p className="mt-2 text-stone-700">
+        自動チェックで
+        {reasons && reasons.length > 0 ? `「${reasons.join("」「")}」` : "サイトのルール"}
+        に当たる可能性があると判定されたテーマです。
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setRevealed(true)}
+          className="rounded-md bg-stone-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700"
+        >
+          このテーマを表示する
+        </button>
+        <Link href="/themes" className="text-stone-600 underline">
+          テーマ一覧へ
+        </Link>
+        <Link href="/about#safe-filter" className="text-stone-600 underline">
+          セーフフィルターとは
+        </Link>
+      </div>
+    </div>
+  );
+}

@@ -3,7 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { createThemeAction, findSimilarThemesAction } from "@/app/actions/themes";
-import { type FormState } from "@/lib/action-result";
+import { type FormState, type ModerationWarning as Warning } from "@/lib/action-result";
+import { ModerationWarning } from "@/components/ModerationWarning";
 import { AiSeedAssist } from "@/components/AiSeedAssist";
 import { TagPicker } from "@/components/TagPicker";
 import {
@@ -25,8 +26,17 @@ declare global {
 }
 
 export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVocabulary: string[] }) {
+  // 自動チェックの警告。入力を書き換えたら消す(書き直した内容は改めてチェックされる)
+  const [warning, setWarning] = useState<Warning | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const ackRef = useRef<HTMLInputElement | null>(null);
   const [state, formAction, pending] = useActionState<FormState, FormData>(
-    createThemeAction,
+    async (prev, formData) => {
+      const result = await createThemeAction(prev, formData);
+      if (ackRef.current) ackRef.current.value = "";
+      setWarning(result.warning ?? null);
+      return result;
+    },
     {},
   );
   // Server Action完了後にReactがフォームを自動リセットするため、
@@ -57,6 +67,7 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
 
   function onTitleChange(value: string) {
     setTitle(value);
+    setWarning(null);
     setLiveSimilar(null); // 書き換え中は古い候補を見せない
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const trimmed = value.trim();
@@ -124,9 +135,9 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
   }, [siteKey]);
 
   // Turnstileのトークンは使い捨て+5分で失効するため、
-  // エラーで差し戻されたら「そのウィジェットだけ」リセットして新しいトークンを取り直す
+  // エラーや警告で差し戻されたら「そのウィジェットだけ」リセットして新しいトークンを取り直す
   useEffect(() => {
-    if (state.error && widgetIdRef.current !== null) {
+    if ((state.error || state.warning) && widgetIdRef.current !== null) {
       try {
         window.turnstile?.reset(widgetIdRef.current);
       } catch {
@@ -138,9 +149,12 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
   return (
     // 公開は編集・削除できないため、送信前にブラウザの確認ダイアログを挟む
     // (要望テーマの方針)
+    // 警告を見て「このまま公開する」を選んだ再送信では、確認ダイアログは出さない
     <form
+      ref={formRef}
       action={formAction}
       onSubmit={(e) => {
+        if (ackRef.current?.value === "1") return;
         if (
           !window.confirm(
             "公開後のテーマと最初の意見は編集・削除できません。この内容で公開しますか?",
@@ -151,6 +165,7 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
       }}
       className="flex flex-col gap-4"
     >
+      <input ref={ackRef} type="hidden" name="acknowledged" defaultValue="" />
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         async
@@ -208,7 +223,10 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
           maxLength={THEME_DESCRIPTION_MAX}
           placeholder="背景や論点の補足があれば"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            setWarning(null);
+          }}
           className="w-full rounded-md border border-stone-500 bg-white px-3 py-2 text-sm"
         />
       </div>
@@ -237,7 +255,10 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
           rows={5}
           placeholder={"このテーマに賛成する人・反対する人、それぞれの言い分を想像して1行ずつ書く"}
           value={seeds}
-          onChange={(e) => setSeeds(e.target.value)}
+          onChange={(e) => {
+            setSeeds(e.target.value);
+            setWarning(null);
+          }}
           className="w-full rounded-md border border-stone-500 bg-white px-3 py-2 text-sm"
         />
         <p className="mt-1 text-xs text-stone-600">
@@ -247,15 +268,30 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
       <TagPicker vocabulary={tagVocabulary} />
       <div ref={containerRef} />
       {state.error && <p className="text-sm text-red-600">{state.error}</p>}
+      {warning && (
+        <ModerationWarning
+          warning={warning}
+          noun="テーマ"
+          pending={pending}
+          onRewrite={() => {
+            setWarning(null);
+            document.getElementById("title")?.focus();
+          }}
+          onProceed={() => {
+            if (ackRef.current) ackRef.current.value = "1";
+            formRef.current?.requestSubmit();
+          }}
+        />
+      )}
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || warning !== null}
         className="self-start rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-50"
       >
         {pending ? "作成中..." : "テーマを公開する"}
       </button>
       <p className="text-xs text-stone-600">
-        テーマは審査なしで即時公開されます。まず新着タブに載り、{" "}
+        テーマは人による審査なしで即時公開されます(ルールに照らした自動チェックのみ)。まず新着タブに載り、{" "}
         {PROMOTION_MIN_PARTICIPANTS}人が投票すると人気タブにも表示されます。
       </p>
     </form>

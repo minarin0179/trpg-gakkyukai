@@ -4,8 +4,11 @@ import { useState, useTransition } from "react";
 import { castVoteAction } from "@/app/actions/statements";
 import { ReportButton } from "./ReportButton";
 import { usePersonalization } from "./ThemePersonalization";
+import { useSafeFilter } from "@/lib/safe-filter";
+import { FilteredBadge, SafeFilterNotice } from "./SafeFilter";
 
-type S = { id: number; text: string };
+// filtered: セーフフィルターの対象。フィルターがオンの間は一覧に出さない
+type S = { id: number; text: string; filtered?: boolean; filterReasons?: string[] | null };
 
 const OPTIONS: { v: number; label: string; on: string }[] = [
   { v: 1, label: "賛成", on: "bg-emerald-600 text-white" },
@@ -17,6 +20,9 @@ const OPTIONS: { v: number; label: string; on: string }[] = [
 // 自分の投票状態は ThemePersonalization から取得・更新する(投票デッキと即時に同期)。
 export function StatementList({ themeId, statements }: { themeId: string; statements: S[] }) {
   const { votes, setVote, refresh } = usePersonalization();
+  const safeFilter = useSafeFilter();
+  const shown = safeFilter ? statements.filter((s) => !s.filtered) : statements;
+  const filteredCount = statements.filter((s) => s.filtered).length;
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -47,7 +53,7 @@ export function StatementList({ themeId, statements }: { themeId: string; statem
         <p className="mb-2 rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>
       )}
       <ul className="flex flex-col gap-2">
-      {statements.map((s) => {
+      {shown.map((s) => {
         const cur = votes[s.id];
         return (
           <li
@@ -55,7 +61,14 @@ export function StatementList({ themeId, statements }: { themeId: string; statem
             className="rounded-md border border-stone-400 bg-white px-3 py-2 text-sm"
           >
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0">{s.text}</span>
+              <span className="min-w-0">
+                {s.filtered && (
+                  <span className="mb-1 block">
+                    <FilteredBadge reasons={s.filterReasons} />
+                  </span>
+                )}
+                {s.text}
+              </span>
               <ReportButton targetType="statement" targetId={String(s.id)} />
             </div>
             <div className="mt-2 flex items-center gap-2">
@@ -81,6 +94,9 @@ export function StatementList({ themeId, statements }: { themeId: string; statem
         );
       })}
       </ul>
+      <div className="mt-3">
+        <SafeFilterNotice count={filteredCount} />
+      </div>
     </>
   );
 }

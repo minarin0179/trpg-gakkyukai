@@ -18,6 +18,7 @@ import { groupsLackingAgreeRepness } from "@/lib/repness";
 import { StatementBeeswarm } from "@/components/StatementBeeswarm";
 import { ShareTheme } from "@/components/ShareTheme";
 import { StatementMap } from "@/components/StatementMap";
+import { FilteredThemeGate, SafeFilterHidden, SafeFilterNotice } from "@/components/SafeFilter";
 
 // 各意見の投票内訳(本家Polisのレポート画面に相当する公開集計)。
 // 構成: 概況 → グループを越えた合意 → 意見グループ → すべての意見。
@@ -50,7 +51,15 @@ export async function generateMetadata({
   };
 }
 
-type Stat = { id: number; text: string; agree: number; disagree: number; pass: number };
+type Stat = {
+  id: number;
+  text: string;
+  agree: number;
+  disagree: number;
+  pass: number;
+  filtered: boolean;
+  filterReasons: string[] | null;
+};
 
 const total = (s: { agree: number; disagree: number; pass: number }) =>
   s.agree + s.disagree + s.pass;
@@ -190,9 +199,13 @@ export default async function ResultsPage({ params }: PageProps<"/t/[id]/report"
   // 不成立(insufficient)のときは再掲しない(このページは集計を見せる場のため)
   const parsedResult = toPublicMathResult(mathRow?.result ?? null);
   const publicResult = parsedResult?.status === "ok" ? parsedResult : null;
+  // 注目枠(合意・グループの代表意見・コンパス・割れ方の図・意見マップの吹き出し)に
+  // 出す意見。セーフフィルターの対象は、選ばれても設定に関わらず全員に出さない
+  // (票は集計に含めたまま。「すべての意見」には利用者の設定に応じて出す)
+  const featured = stats.filter((s) => !s.filtered);
   const statementTexts: Record<number, string> = {};
-  for (const s of stats) statementTexts[s.id] = s.text;
-  const statById = new Map(stats.map((s) => [s.id, s]));
+  for (const s of featured) statementTexts[s.id] = s.text;
+  const statById = new Map(featured.map((s) => [s.id, s]));
   const totalVotes = stats.reduce((sum, s) => sum + total(s), 0);
 
   // 意見ごとの「全体+グループ別」列データを組み立てる(グループ未成立なら全体のみ)
@@ -257,11 +270,11 @@ export default async function ResultsPage({ params }: PageProps<"/t/[id]/report"
     : [];
 
   // 意見の割れ方(beeswarm)と意見コンパスのデータ
-  const beeswarmItems = stats
+  const beeswarmItems = featured
     .filter((s) => total(s) >= SECTION_MIN_VOTES && s.agree + s.disagree > 0)
     .map((s) => ({ ...s, byGroup: breakdown?.byStatement[s.id] ?? null }));
   const mapItems = breakdown
-    ? stats
+    ? featured
         .filter((s) => total(s) >= SECTION_MIN_VOTES && breakdown.statementXY[s.id])
         .map((s) => ({
           ...s,
@@ -272,160 +285,169 @@ export default async function ResultsPage({ params }: PageProps<"/t/[id]/report"
     : [];
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <Link
-          href={`/t/${theme.id}`}
-          prefetch={false}
-          className="text-xs text-stone-600 underline"
-        >
-          テーマに戻る
-        </Link>
-        {/* タイトルが1行で収まるならボタンを横並び、収まらないならボタンを下の行へ。
-            h1の基準幅をmax-content(=1行で置いた場合の幅)にすることで、flex-wrapが
-            「テキストを折り返してでも同じ行に押し込む」のではなく行ごと分ける */}
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <h1 className="max-w-full text-xl font-bold [flex-basis:max-content]">{theme.title}</h1>
-          <ShareTheme themeId={theme.id} title={theme.title} variant="report" appearance="button" />
+    <FilteredThemeGate filtered={theme.moderation === "filtered"} reasons={theme.moderationReasons}>
+      <div className="flex flex-col gap-6">
+        <div>
+          <Link
+            href={`/t/${theme.id}`}
+            prefetch={false}
+            className="text-xs text-stone-600 underline"
+          >
+            テーマに戻る
+          </Link>
+          {/* タイトルが1行で収まるならボタンを横並び、収まらないならボタンを下の行へ。
+              h1の基準幅をmax-content(=1行で置いた場合の幅)にすることで、flex-wrapが
+              「テキストを折り返してでも同じ行に押し込む」のではなく行ごと分ける */}
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <h1 className="max-w-full text-xl font-bold [flex-basis:max-content]">{theme.title}</h1>
+            <ShareTheme themeId={theme.id} title={theme.title} variant="report" appearance="button" />
+          </div>
         </div>
-      </div>
 
-      {/* 概況(本家レポートの Overview に相当) */}
-      <div className="rounded-md border border-stone-400 bg-white px-3 py-2 text-sm">
-        <p>
-          {counts.voterCount}人が投票 · 意見{stats.length}件 · {totalVotes}票
-          {breakdown && (
-            <>
-              {" · "}意見グループ{breakdown.groupCount}つ(
-              {breakdown.groupSizes.map((n, g) => (
-                <span key={g}>
-                  {g > 0 && "、"}
-                  <span
-                    className="mr-1 inline-block h-2 w-2 rounded-full align-baseline"
-                    style={{ backgroundColor: GROUP_COLORS[g % GROUP_COLORS.length] }}
-                  />
-                  {GROUP_NAMES[g] ?? g}: {n}人
-                </span>
-              ))}
-              )
-            </>
-          )}
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-stone-600">
-          集計は約5分ごとに更新。割合は多数決の結果ではなく、意見の分布を見るための参考情報です。
-          数値は左から
-          <span className="font-medium text-emerald-700">賛成</span>・
-          <span className="font-medium text-rose-700">反対</span>・パスの割合。
-        </p>
-      </div>
+        {/* 概況(本家レポートの Overview に相当) */}
+        <div className="rounded-md border border-stone-400 bg-white px-3 py-2 text-sm">
+          <p>
+            {counts.voterCount}人が投票 · 意見{stats.length}件 · {totalVotes}票
+            {breakdown && (
+              <>
+                {" · "}意見グループ{breakdown.groupCount}つ(
+                {breakdown.groupSizes.map((n, g) => (
+                  <span key={g}>
+                    {g > 0 && "、"}
+                    <span
+                      className="mr-1 inline-block h-2 w-2 rounded-full align-baseline"
+                      style={{ backgroundColor: GROUP_COLORS[g % GROUP_COLORS.length] }}
+                    />
+                    {GROUP_NAMES[g] ?? g}: {n}人
+                  </span>
+                ))}
+                )
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-stone-600">
+            集計は約5分ごとに更新。割合は多数決の結果ではなく、意見の分布を見るための参考情報です。
+            数値は左から
+            <span className="font-medium text-emerald-700">賛成</span>・
+            <span className="font-medium text-rose-700">反対</span>・パスの割合。
+          </p>
+        </div>
 
-      {publicResult && (
-        <section className="flex flex-col gap-3">
-          <SectionHeading
-            title="意見マップ"
-            note="テーマページの意見マップと同じもので、点はひとりの参加者。投票の傾向が近い人ほど近くに置かれます。このページは全員に同じ内容のレポートのため、自分の位置は表示されません。"
-          />
-          <OpinionMap
-            result={toMapPayload(publicResult)}
-            statementTexts={statementTexts}
-            variant="report"
-          />
-        </section>
-      )}
+        {publicResult && (
+          <section className="flex flex-col gap-3">
+            <SectionHeading
+              title="意見マップ"
+              note="テーマページの意見マップと同じもので、点はひとりの参加者。投票の傾向が近い人ほど近くに置かれます。このページは全員に同じ内容のレポートのため、自分の位置は表示されません。"
+            />
+            <OpinionMap
+              result={toMapPayload(publicResult)}
+              statementTexts={statementTexts}
+              variant="report"
+            />
+          </section>
+        )}
 
-      {mapItems.length >= CHART_MIN_ITEMS && breakdown && (
-        <section className="flex flex-col gap-3">
-          <SectionHeading
-            title="意見コンパス"
-            note="投票のされ方が似ている意見ほど近くに置かれ、文字はそれぞれの意見グループがいる方向です。詳しい読み方は図の下の「コンパスの見方」へ。"
-          />
-          <StatementMap items={mapItems} groupDirections={breakdown.groupDirections} />
-        </section>
-      )}
+        {mapItems.length >= CHART_MIN_ITEMS && breakdown && (
+          <section className="flex flex-col gap-3">
+            <SectionHeading
+              title="意見コンパス"
+              note="投票のされ方が似ている意見ほど近くに置かれ、文字はそれぞれの意見グループがいる方向です。詳しい読み方は図の下の「コンパスの見方」へ。"
+            />
+            <StatementMap items={mapItems} groupDirections={breakdown.groupDirections} />
+          </section>
+        )}
 
-      {beeswarmItems.length >= CHART_MIN_ITEMS && (
-        <section className="flex flex-col gap-3">
-          <SectionHeading
-            title="この議論はどれくらい意見が割れたか"
-            note={`各意見を賛否の割れ具合で並べたものです。左端は投票した全員が同じ方向(全員賛成または全員反対)、右端は賛成と反対が真っ二つ。色は全体での賛否の向き(緑=賛成が多い、赤=反対が多い)。パスは割れ具合の計算に含めていません(${SECTION_MIN_VOTES}票以上の意見のみ)。`}
-          />
-          <StatementBeeswarm items={beeswarmItems} />
-        </section>
-      )}
+        {beeswarmItems.length >= CHART_MIN_ITEMS && (
+          <section className="flex flex-col gap-3">
+            <SectionHeading
+              title="この議論はどれくらい意見が割れたか"
+              note={`各意見を賛否の割れ具合で並べたものです。左端は投票した全員が同じ方向(全員賛成または全員反対)、右端は賛成と反対が真っ二つ。色は全体での賛否の向き(緑=賛成が多い、赤=反対が多い)。パスは割れ具合の計算に含めていません(${SECTION_MIN_VOTES}票以上の意見のみ)。`}
+            />
+            <StatementBeeswarm items={beeswarmItems} />
+          </section>
+        )}
 
-      {(consensusAgree.length > 0 || consensusDisagree.length > 0) && (
-        <section className="flex flex-col gap-3">
-          <SectionHeading
-            title="グループを越えた合意"
-            note="立場の異なるどの意見グループでも同じ方向が多数だった意見です。この議論で見つかった共通の足場と言えます。"
-          />
-          {consensusAgree.length > 0 && (
-            <>
-              <h3 className="text-sm font-semibold text-emerald-700">
-                賛成で一致
-              </h3>
-              {previewList(consensusAgree)}
-            </>
-          )}
-          {consensusDisagree.length > 0 && (
-            <>
-              <h3 className="text-sm font-semibold text-rose-700">
-                反対で一致
-              </h3>
-              {previewList(consensusDisagree)}
-            </>
-          )}
-        </section>
-      )}
-
-      {breakdown && (
-        <section className="flex flex-col gap-4">
-          <SectionHeading
-            title="意見グループ"
-            note="投票の傾向が近い人のまとまりごとに、そのグループを特徴づける意見(グループ内の投票が全体と大きく異なる意見)を示します。"
-          />
-          {breakdown.groupSizes.map((size, g) => {
-            const reps = (breakdown.repness[String(g)] ?? [])
-              .map((r) => statById.get(r.statement_id))
-              .filter((s): s is Stat => s !== undefined);
-            const missingAgree = lackingAgreeGroups.includes(g);
-            if (reps.length === 0 && !missingAgree) return null;
-            const color = GROUP_COLORS[g % GROUP_COLORS.length];
-            return (
-              <div key={g}>
-                <h3 className="mb-2 text-sm font-semibold" style={{ color }}>
-                  <span
-                    className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-baseline"
-                    style={{ backgroundColor: color }}
-                  />
-                  グループ{GROUP_NAMES[g] ?? g}({size}人)
+        {(consensusAgree.length > 0 || consensusDisagree.length > 0) && (
+          <section className="flex flex-col gap-3">
+            <SectionHeading
+              title="グループを越えた合意"
+              note="立場の異なるどの意見グループでも同じ方向が多数だった意見です。この議論で見つかった共通の足場と言えます。"
+            />
+            {consensusAgree.length > 0 && (
+              <>
+                <h3 className="text-sm font-semibold text-emerald-700">
+                  賛成で一致
                 </h3>
-                {reps.length > 0 && (
-                  <ul className="flex flex-col gap-3">{reps.map((s) => card(s, g))}</ul>
-                )}
-                {missingAgree && (
-                  <p className="mt-2 rounded-md border border-dashed border-stone-400 bg-stone-50 px-3 py-2 text-xs leading-relaxed text-stone-700">
-                    グループ{GROUP_NAMES[g] ?? g}が特に賛成する意見は、他のグループに比べてまだ少ないようです。
-                    このグループの気持ちを代弁する意見が増えると、合意や違いがより正確に見えてきます。
-                    <Link
-                      href={`/t/${theme.id}#post`}
-                      prefetch={false}
-                      className="ml-1 underline"
-                    >
-                      テーマページで意見を投稿する
-                    </Link>
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      )}
+                {previewList(consensusAgree)}
+              </>
+            )}
+            {consensusDisagree.length > 0 && (
+              <>
+                <h3 className="text-sm font-semibold text-rose-700">
+                  反対で一致
+                </h3>
+                {previewList(consensusDisagree)}
+              </>
+            )}
+          </section>
+        )}
 
-      <section className="flex flex-col gap-3">
-        <SectionHeading title="すべての意見" note="このテーマに投稿された意見の一覧です。" />
-        <ul className="flex flex-col gap-3">{stats.map((s) => card(s, undefined, allMaxima))}</ul>
-      </section>
-    </div>
+        {breakdown && (
+          <section className="flex flex-col gap-4">
+            <SectionHeading
+              title="意見グループ"
+              note="投票の傾向が近い人のまとまりごとに、そのグループを特徴づける意見(グループ内の投票が全体と大きく異なる意見)を示します。"
+            />
+            {breakdown.groupSizes.map((size, g) => {
+              const reps = (breakdown.repness[String(g)] ?? [])
+                .map((r) => statById.get(r.statement_id))
+                .filter((s): s is Stat => s !== undefined);
+              const missingAgree = lackingAgreeGroups.includes(g);
+              if (reps.length === 0 && !missingAgree) return null;
+              const color = GROUP_COLORS[g % GROUP_COLORS.length];
+              return (
+                <div key={g}>
+                  <h3 className="mb-2 text-sm font-semibold" style={{ color }}>
+                    <span
+                      className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-baseline"
+                      style={{ backgroundColor: color }}
+                    />
+                    グループ{GROUP_NAMES[g] ?? g}({size}人)
+                  </h3>
+                  {reps.length > 0 && (
+                    <ul className="flex flex-col gap-3">{reps.map((s) => card(s, g))}</ul>
+                  )}
+                  {missingAgree && (
+                    <p className="mt-2 rounded-md border border-dashed border-stone-400 bg-stone-50 px-3 py-2 text-xs leading-relaxed text-stone-700">
+                      グループ{GROUP_NAMES[g] ?? g}が特に賛成する意見は、他のグループに比べてまだ少ないようです。
+                      このグループの気持ちを代弁する意見が増えると、合意や違いがより正確に見えてきます。
+                      <Link
+                        href={`/t/${theme.id}#post`}
+                        prefetch={false}
+                        className="ml-1 underline"
+                      >
+                        テーマページで意見を投稿する
+                      </Link>
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        <section className="flex flex-col gap-3">
+          <SectionHeading title="すべての意見" note="このテーマに投稿された意見の一覧です。" />
+          <ul className="flex flex-col gap-3">
+            {stats.map((s) => (
+              <SafeFilterHidden key={s.id} filtered={s.filtered} reasons={s.filterReasons}>
+                {card(s, undefined, allMaxima)}
+              </SafeFilterHidden>
+            ))}
+          </ul>
+          <SafeFilterNotice count={stats.filter((s) => s.filtered).length} />
+        </section>
+      </div>
+    </FilteredThemeGate>
   );
 }

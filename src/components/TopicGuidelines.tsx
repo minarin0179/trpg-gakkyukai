@@ -1,7 +1,9 @@
 // 「テーマにできること・できないこと」の基準。
 // ルールページ(/about)とテーマ投稿ページ(/new)の両方で使う共通コンポーネント。
-// 基準の変更は必ずこのファイルだけで行うこと(掲載箇所間の食い違いを防ぐ)。
-// 削除基準(ハードルール)は src/lib/rules.ts を参照。
+// 「テーマにできない」の文面は投稿時の自動チェックの判定基準でもあるため、
+// src/lib/rules.ts の TOPIC_NG に置く(削除基準も同じファイル)。
+
+import { TOPIC_NG } from "@/lib/rules";
 
 export function TopicGuidelines() {
   return (
@@ -24,11 +26,9 @@ export function TopicGuidelines() {
       <div className="rounded-lg border border-rose-300 bg-rose-50 p-4">
         <h3 className="mb-1 text-sm font-semibold text-rose-900">テーマにできない</h3>
         <ul className="list-disc pl-5 text-sm leading-relaxed text-rose-900">
-          <li>実在の個人・特定の卓・進行中の揉め事の当事者を裁くもの(「〇〇さんのあの発言は許されるのか」)</li>
-          <li>特定の作品・シナリオを名指しで断罪するもの(「シナリオ〇〇は地雷か」)。作り手への攻撃になりやすいため、論点に言い換えてください</li>
-          <li>シナリオの核心的なネタバレを前提にしないと成立しないもの(ネタバレを隠す機能はありません)</li>
-          <li>個人が特定できる情報(実名・ハンドル名・アカウント名など)を含むもの</li>
-          <li>TRPGと関係のない話題(政治・宗教の主張や勧誘など)</li>
+          {TOPIC_NG.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
         </ul>
       </div>
     </div>

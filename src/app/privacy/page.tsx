@@ -69,7 +69,12 @@ export default function PrivacyPage() {
             テーマ提案フォームでのbot判定にのみ使用
           </li>
           <li>
-            <strong>Neon(データベース)</strong> — 投票・投稿などサービス上のデータの保存
+            <strong>Supabase(データベース)</strong> — 投票・投稿などサービス上のデータの保存
+          </li>
+          <li>
+            <strong>OpenAI(投稿の自動チェック)</strong> — 投稿されたテーマ・意見の本文と、
+            投稿先テーマのタイトル・説明。ルールに照らした自動チェックにのみ使用し、
+            投稿者を識別する情報(匿名ID・IPアドレス等)は送信しません
           </li>
         </ul>
         <p className={P}>広告配信は行っていません。</p>
@@ -99,6 +104,7 @@ export default function PrivacyPage() {
         <p className={P}>本ポリシーを変更する場合は、以下の改定履歴に記載します。</p>
         <ul className={UL}>
           <li>2026年8月27日 制定。同日、IP関連の保持方法を「30日保存」から「日替わり計算値を最大48時間保持」に変更</li>
+          <li>2026年12月6日 外部サービスに投稿の自動チェック(OpenAI)を追加し、データベースの記載をSupabaseに更新</li>
           <li>2026年8月27日 お問い合わせフォームの設置に伴い、収集する情報に送信内容を追記</li>
           <li>2026年8月27日 アクセス計測(Vercel Web Analytics、Cookie不使用)の利用を開始</li>
         </ul>
