@@ -74,6 +74,7 @@ export function ThemeInfiniteList({
   query,
   tag,
   tagMode,
+  seed,
   personalize = false,
 }: {
   tab: ThemesTab;
@@ -82,6 +83,8 @@ export function ThemeInfiniteList({
   query?: string;
   tag?: string;
   tagMode?: "and" | "or";
+  // ランダムタブの並びの種(続きのページも同じ並びで取るため)
+  seed?: string;
   // true なら初回分の参加者の印をクライアントで取得する(ISR の一覧ページ用)
   personalize?: boolean;
 }) {
@@ -125,6 +128,7 @@ export function ThemeInfiniteList({
         query,
         tag,
         tagMode,
+        seed,
       );
       offsetRef.current += next.length;
       // 取得の合間に先頭へ新テーマが増えると offset がずれて境界の項目が
@@ -139,7 +143,7 @@ export function ThemeInfiniteList({
     } finally {
       setLoading(false);
     }
-  }, [loading, hasMore, tab, pageSize, query, tag, tagMode]);
+  }, [loading, hasMore, tab, pageSize, query, tag, tagMode, seed]);
 
   useEffect(() => {
     const el = sentinelRef.current;

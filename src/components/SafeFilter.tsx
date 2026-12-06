@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { setSafeFilter, useSafeFilter } from "@/lib/safe-filter";
 
-// テーマ一覧の上部(「ランダムに開く」の隣)に置く小さな切り替え
+// テーマ一覧の上部(「タグで絞り込み」の行の右端)に置く小さな切り替え
 export function SafeFilterSwitch() {
   const on = useSafeFilter();
   return (

@@ -23,7 +23,7 @@ import { withRuntimeCache } from "./shared";
 
 // 実行時にも検証できるよう配列を正とし、型はそこから導出する
 // (クライアント由来のtabをServer Actionの入口で照合するため)
-export const THEME_TABS = ["fresh", "active", "mine", "unread", "proposed"] as const;
+export const THEME_TABS = ["fresh", "active", "shuffle", "mine", "unread", "proposed"] as const;
 export type ThemesTab = (typeof THEME_TABS)[number];
 
 export type ThemeWithCounts = {
@@ -219,6 +219,17 @@ async function listActivePage(offset: number, limit: number): Promise<ThemeWithC
     .slice(offset, offset + limit);
 }
 
+// ランダムタブ: 全アクティブテーマを、種ごとに決まるランダムな順で。
+// random() だとページごとに並びが変わり続きを取れないため、id と種のハッシュで並べる
+// (同じ種なら毎回同じ順)。種はページを開くたびに作り直す(themes/shuffle/page.tsx)。
+// アクティブなテーマ全件のハッシュを取って並べるだけなので、数千件規模でも軽い
+async function listShufflePage(seed: string, offset: number, limit: number): Promise<ThemeWithCounts[]> {
+  return themesWithCountsQuery()
+    .orderBy(sql`md5(${themes.id} || ${seed})`, themes.id)
+    .limit(limit)
+    .offset(offset);
+}
+
 // 未参加タブ: 自分がまだ一度も投票していないテーマを新着順(=参加済みの逆)。
 // participantIdなしの場合は全テーマが未参加なので新着と同じ。
 async function listUnreadPage(
@@ -364,6 +375,8 @@ export async function listThemesForTab(
   tagMode: "and" | "or" = "or",
   // 検索時の意味検索ヒット(search.ts が算出)。無い場合は部分一致のみ
   semanticIds: string[] = [],
+  // ランダムタブの並びの種。同じ種なら同じ並びになり、無限スクロールで続きを取れる
+  seed = "",
 ): Promise<ThemeWithCounts[]> {
   // タグ・検索語があればタブに関係なく全アクティブテーマから探す
   const tagList = parseTagFilter(tagFilter);
@@ -378,7 +391,9 @@ export async function listThemesForTab(
         ? await listUnreadPage(participantId, offset, limit)
         : tab === "proposed"
           ? await listProposedPage(participantId, offset, limit)
-          : await listThemesPage(tab, offset, limit);
+          : tab === "shuffle"
+            ? await listShufflePage(seed, offset, limit)
+            : await listThemesPage(tab, offset, limit);
   return enrichThemesForParticipant(raw, participantId);
 }
 
