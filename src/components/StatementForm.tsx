@@ -42,6 +42,8 @@ export function StatementForm({ themeId }: { themeId: string }) {
     <form ref={formRef} action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="themeId" value={themeId} />
       <input ref={intentRef} type="hidden" name="intent" defaultValue="check" />
+      {/* チェック時の判定の確認票。公開時に送り返すと、同じ文面は判定し直さない */}
+      <input type="hidden" name="moderationTicket" value={review?.ticket ?? ""} />
       <textarea
         ref={textRef}
         name="text"

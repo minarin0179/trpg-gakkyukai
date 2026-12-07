@@ -8,5 +8,6 @@ export type FormState = { error?: string; done?: boolean; review?: SubmitReview 
 // items が空なら問題なし。空でなければセーフフィルターの対象になる部分で、
 // where はどの部分が該当したか(意見の投稿では空、テーマでは「タイトル・説明」など)。
 // 投稿者は最終確認の画面で、書き直すか投稿する(intent=post で再送信する)かを選ぶ
-export type SubmitReview = { items: { where: string; reasons: string[] }[] };
+// ticket は判定結果の確認票(署名つき)。intent=post のときに送り返すと、同じ文面は判定し直さない
+export type SubmitReview = { items: { where: string; reasons: string[] }[]; ticket?: string };
 export type ActionResult<T = void> = { ok: true; data: T } | { ok: false; error: string };

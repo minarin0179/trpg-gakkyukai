@@ -153,7 +153,7 @@ export async function createThemeAction(
 
   // 自動チェック(テーマ本体・最初の意見・新しいタグ)。提案の上限より前に置き、
   // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定を確かめるが、
-  // チェック時の結果をサーバー側に預かっているので、同じ文面なら API には問い合わせない。
+  // チェック時の判定は確認票(署名つき)で受け取るので、同じ文面なら API には問い合わせない。
   // 1つでも判定できなかったときと、問い合わせの上限を超えたときは断る
   // (判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
   // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存する。
@@ -173,12 +173,13 @@ export async function createThemeAction(
   const judged = await moderateForPost(
     [themeJob(ctx), ...seeds.map((text) => statementJob(ctx, text)), ...newTags.map((tag) => statementJob(ctx, tag))],
     async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+    formData.get("moderationTicket"),
   );
   if (judged === "rate_limited") {
     return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
   }
-  if (judged.some((v) => v === null)) return { error: MODERATION_UNAVAILABLE };
-  const [themeVerdict, ...restVerdicts] = judged as Verdict[];
+  if (judged.verdicts.some((v) => v === null)) return { error: MODERATION_UNAVAILABLE };
+  const [themeVerdict, ...restVerdicts] = judged.verdicts as Verdict[];
   const seedVerdicts = restVerdicts.slice(0, seeds.length);
   const tagVerdicts = restVerdicts.slice(seeds.length);
   // タグはセーフフィルターで隠せないので、問題なし以外は外してもらう
@@ -204,7 +205,12 @@ export async function createThemeAction(
   }
   if (intent === "check") {
     const flagged = parts.filter((p) => p.verdict.verdict === "filter");
-    return { review: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict.reasons })) } };
+    return {
+      review: {
+        items: flagged.map((p) => ({ where: p.where, reasons: p.verdict.reasons })),
+        ticket: judged.ticket ?? undefined,
+      },
+    };
   }
 
   // bot判定は最終確認後の公開(post)でだけ行う。トークンは使い捨てのため、
@@ -318,11 +324,12 @@ export async function addThemeTagAction(
     const judged = await moderateForPost(
       [statementJob({ title: theme.title, description: theme.description }, tag)],
       async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+      null, // タグの追加は1往復なので確認票は使わない
     );
     if (judged === "rate_limited") {
       return { ok: false, error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
     }
-    const [verdict] = judged;
+    const [verdict] = judged.verdicts;
     if (!verdict) return { ok: false, error: MODERATION_UNAVAILABLE };
     if (verdict.verdict !== "ok") {
       return {

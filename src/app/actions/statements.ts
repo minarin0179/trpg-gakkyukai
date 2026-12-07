@@ -98,15 +98,17 @@ export async function createStatementAction(
   // 判定できなかったとき(null。再試行しても API に届かない)と、問い合わせの上限を
   // 超えたときは投稿を断る(判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
   // 最終確認後の post でも判定を確かめる(クライアントが返す判定は信用できないため)。
-  // チェック時の結果をサーバー側に預かっているので、同じ文面なら API には問い合わせない
+  // チェック時の判定は確認票(署名つき)で受け取るので、同じ文面なら API には問い合わせない
   const ip = await ipActor();
-  const judged = await moderateForPost([statementJob(targetTheme, text)], async (n) =>
-    (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+  const judged = await moderateForPost(
+    [statementJob(targetTheme, text)],
+    async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+    formData.get("moderationTicket"),
   );
   if (judged === "rate_limited") {
     return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
   }
-  const [verdict] = judged;
+  const [verdict] = judged.verdicts;
   if (!verdict) return { error: MODERATION_UNAVAILABLE };
   if (verdict.verdict === "block") {
     return {
@@ -117,6 +119,7 @@ export async function createStatementAction(
     return {
       review: {
         items: verdict.verdict === "filter" ? [{ where: "", reasons: verdict.reasons }] : [],
+        ticket: judged.ticket ?? undefined,
       },
     };
   }

@@ -88,3 +88,25 @@ test("mapLimit: 同時実行数を守り、結果は入力の順に返す", asyn
   assert.deepEqual(await mapLimit(tasks, 4), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.equal(peak, 4);
 });
+
+test("確認票: 署名・期限・問いの一致を確かめる", async () => {
+  const { issueTicket, readTicket, jobHash, TICKET_TTL_MS } = await import("../../src/lib/moderation-ticket");
+  const theme = { title: "卓の開始時刻は守るべき？", description: "" };
+  const h1 = jobHash("statement", buildStatementRequest(theme, "守るべきだ。"));
+  const h2 = jobHash("statement", buildStatementRequest(theme, "守るべきだ!"));
+  assert.notEqual(h1, h2);
+  const v = { verdict: "filter" as const, reasons: ["個人への攻撃"] };
+  const t = issueTicket([{ hash: h1, verdict: v }], "k1", 1000);
+  assert.deepEqual(readTicket(t, "k1", 2000).get(h1), v);
+  assert.equal(readTicket(t, "k1", 2000).get(h2), undefined);
+  // 鍵違い・期限切れ・書き換えは使わない
+  assert.equal(readTicket(t, "k2", 2000).size, 0);
+  assert.equal(readTicket(t, "k1", 1000 + TICKET_TTL_MS + 1).size, 0);
+  const [payload, sig] = t.split(".");
+  const forged = Buffer.from(
+    Buffer.from(payload, "base64url").toString().replace("filter", "ok"),
+  ).toString("base64url");
+  assert.equal(readTicket(`${forged}.${sig}`, "k1", 2000).size, 0);
+  assert.equal(readTicket(null, "k1").size, 0);
+  assert.equal(readTicket("garbage", "k1").size, 0);
+});

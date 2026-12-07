@@ -165,6 +165,8 @@ export function ThemeForm({ siteKey, tagVocabulary }: { siteKey: string; tagVoca
     // 公開する(intent=post で再送信)。要望テーマの方針で設けていた確認ダイアログはこれに統合した
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       <input ref={intentRef} type="hidden" name="intent" defaultValue="check" />
+      {/* チェック時の判定の確認票。公開時に送り返すと、同じ文面は判定し直さない */}
+      <input type="hidden" name="moderationTicket" value={review?.ticket ?? ""} />
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         async
