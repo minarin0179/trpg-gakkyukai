@@ -58,7 +58,7 @@ export function ReportButton({
       <p className="text-xs text-stone-700">
         削除対象は「{REMOVAL_CRITERIA_SHORT}」のみです。
         不快・論争的であることは削除理由になりません(
-        <a href="/about" className="underline">基準の全文</a>)。
+        <a href="/about#removal" className="underline">基準の全文</a>)。
       </p>
       <textarea
         name="reason"
