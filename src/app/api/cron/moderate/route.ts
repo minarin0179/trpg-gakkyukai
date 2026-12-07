@@ -11,7 +11,8 @@ const LIMIT_MAX = 5000;
 const BUDGET_MS = 240_000;
 
 // 未判定の投稿の自動チェック(仕組みは lib/moderation-backfill.ts)。
-// vercel.json の cron で1日1回走り、投稿時に判定できなかったものを回収する。
+// vercel.json の cron で1日1回走る。投稿時は判定できなければ断るので、通常は対象が無い
+// (導入前の投稿の取りこぼしを拾う保険として残している)。
 // 導入時の一括判定は ?limit= を大きくして手動で叩き、remaining が 0 になるまで繰り返す。
 // 認証は他の cron と同じ(Bearer CRON_SECRET を時間一定で突き合わせる)
 export async function GET(request: Request) {

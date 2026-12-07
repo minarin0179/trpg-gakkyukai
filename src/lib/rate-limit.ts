@@ -10,6 +10,8 @@ export async function checkAndRecordRate(
   actor: string,
   maxOverride?: number,
   context?: string,
+  // 1回で何件分として数えるか(例: 自動チェックは実際に問い合わせる件数)。全件分の枠が無ければ断る
+  cost = 1,
 ): Promise<{ ok: boolean; remaining: number }> {
   const limit = RATE_LIMITS[kind];
   const max = maxOverride ?? limit.max;
@@ -28,7 +30,8 @@ export async function checkAndRecordRate(
       WHERE kind = ${kind} AND actor_hash = ${actor} AND created_at > ${since}
     ), ins AS (
       INSERT INTO rate_events (kind, actor_hash)
-      SELECT ${kind}, ${actor} FROM used WHERE used.n < ${max}
+      SELECT ${kind}, ${actor} FROM used, generate_series(1, ${cost}::int)
+      WHERE used.n + ${cost}::int <= ${max}
       RETURNING id
     )
     SELECT used.n AS used, (SELECT count(*)::int FROM ins) AS inserted FROM used
@@ -42,5 +45,5 @@ export async function checkAndRecordRate(
     );
     return { ok: false, remaining: 0 };
   }
-  return { ok: true, remaining: max - used - 1 };
+  return { ok: true, remaining: max - used - cost };
 }

@@ -73,3 +73,18 @@ test("parseSafeFilter: 明示的にオフにしたときだけオフ", () => {
   assert.equal(parseSafeFilter("on"), true);
   assert.equal(parseSafeFilter("off"), false);
 });
+
+test("moderateAll: 同時実行数を守り、結果は入力の順に返す", async () => {
+  const { moderateAll } = await import("../../src/lib/moderation");
+  let running = 0;
+  let peak = 0;
+  const tasks = Array.from({ length: 10 }, (_, i) => async () => {
+    running++;
+    peak = Math.max(peak, running);
+    await new Promise((r) => setTimeout(r, 5 + ((i * 7) % 4)));
+    running--;
+    return i;
+  });
+  assert.deepEqual(await moderateAll(tasks, 4), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(peak, 4);
+});

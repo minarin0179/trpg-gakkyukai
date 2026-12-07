@@ -9,7 +9,7 @@ import { ipActor } from "@/lib/request";
 import { checkAndRecordRate } from "@/lib/rate-limit";
 import { maybeRecompute } from "@/lib/recompute";
 import { findContentViolation } from "@/lib/content-filter";
-import { moderateStatement, toModerationStatus } from "@/lib/moderation";
+import { MODERATION_UNAVAILABLE, moderateStatement, toModerationStatus } from "@/lib/moderation";
 import { isThemeId } from "@/lib/validate";
 import type { ActionResult, FormState } from "@/lib/action-result";
 import {
@@ -95,15 +95,15 @@ export async function createStatementAction(
 
   // 自動チェック。投稿の上限より前に置き、書き直すたびに投稿の枠を消費させない
   // (問い合わせ自体の乱用は moderation_check で別に抑える)。
-  // 判定APIに届かなかったとき(null)は投稿を止めず「未判定」で通す。
-  // ただし問い合わせの上限を超えたときは投稿も断る(上限を使い切ってから投稿すれば
-  // 判定を飛ばせてしまうため)。
+  // 判定できなかったとき(null。再試行しても API に届かない)と、問い合わせの上限を
+  // 超えたときは投稿を断る(判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
   // 最終確認後の post でも判定し直す(クライアントが返す判定は信用できないため。
   // 判定は決定的なので、確認画面で見せた結果と同じになる)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
   if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
   const verdict = await moderateStatement(targetTheme, text);
-  if (verdict?.verdict === "block") {
+  if (!verdict) return { error: MODERATION_UNAVAILABLE };
+  if (verdict.verdict === "block") {
     return {
       error: `この内容は投稿できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)。書き直してください`,
     };
@@ -111,7 +111,7 @@ export async function createStatementAction(
   if (intent === "check") {
     return {
       review: {
-        items: verdict?.verdict === "filter" ? [{ where: "", reasons: verdict.reasons }] : [],
+        items: verdict.verdict === "filter" ? [{ where: "", reasons: verdict.reasons }] : [],
       },
     };
   }
@@ -131,8 +131,8 @@ export async function createStatementAction(
     text,
     participantId,
     moderation: toModerationStatus(verdict),
-    moderationReasons: verdict && verdict.verdict !== "ok" ? verdict.reasons : null,
-    moderatedAt: verdict ? new Date() : null,
+    moderationReasons: verdict.verdict !== "ok" ? verdict.reasons : null,
+    moderatedAt: new Date(),
   });
   revalidateTheme(themeId);
   return { done: true };

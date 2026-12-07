@@ -40,6 +40,11 @@ export default function AboutPage() {
             見つけた場合は通報してください
           </li>
         </ul>
+        <p className="mt-2 text-sm leading-relaxed text-stone-700">
+          このほか、URL・メールアドレス・電話番号・SNSアカウント名・同じ文字の連打・同じテーマ内での重複は、
+          スパムと個人特定の入口を塞ぐため、内容に関わらず投稿できません。
+          特定の単語が含まれているだけで投稿を止めることはありません(「殺す」「ロスト」などは TRPG では普通に使う言葉のため)。
+        </p>
 
         <h3 id="safe-filter" className="mt-4 mb-1 scroll-mt-20 text-sm font-semibold">
           セーフフィルター
@@ -66,7 +71,7 @@ export default function AboutPage() {
       <section>
         <h2 className="mb-2 text-base font-semibold">削除基準</h2>
         <p className="text-sm leading-relaxed text-stone-700">
-          運営が投稿を削除するのは、通報を受けて確認した、次に該当するものだけです。
+          運営が投稿を削除するのは、次のルールに抵触するものだけです。
         </p>
         <ol className="mt-2 list-decimal pl-5 text-sm text-stone-700">
           {REMOVAL_CRITERIA.map((c) => (

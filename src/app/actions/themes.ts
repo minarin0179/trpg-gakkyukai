@@ -14,7 +14,15 @@ import { checkAndRecordRate } from "@/lib/rate-limit";
 import { embedTexts } from "@/lib/embedding";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { findContentViolation } from "@/lib/content-filter";
-import { moderateStatement, moderateTag, moderateTheme, toModerationStatus, type Verdict } from "@/lib/moderation";
+import {
+  MODERATION_UNAVAILABLE,
+  moderateAll,
+  moderateStatement,
+  moderateTag,
+  moderateTheme,
+  toModerationStatus,
+  type Verdict,
+} from "@/lib/moderation";
 import { normalizeTag } from "@/lib/tags";
 import { generateSeeds } from "@/lib/seed-generation";
 import { isThemeId } from "@/lib/validate";
@@ -132,12 +140,10 @@ export async function createThemeAction(
     return { error: "同じタイトルのテーマがすでにあります。検索して参加してみてください" };
   }
 
-  // 自動チェック(テーマ本体と最初の意見を並列に)。提案の上限より前に置き、
+  // 自動チェック(テーマ本体・最初の意見・タグ)。提案の上限より前に置き、
   // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定し直す。
-  // 判定APIに届かなかったものは「未判定」として通す(公開は止めない)。
-  // ただし問い合わせの上限を超えたときは公開も断る(上限を使い切れば判定を飛ばせてしまうため)
-  const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
-  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  // 1つでも判定できなかったときと、問い合わせの上限を超えたときは断る
+  // (判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
   // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存する。
   // 形の不正なタグは黙って捨てる(テーマ公開自体は止めない)
   const tagsRaw = String(formData.get("tags") ?? "");
@@ -147,17 +153,23 @@ export async function createThemeAction(
       .map((t) => normalizeTag(t).tag)
       .filter((t): t is string => !!t),
   )].slice(0, TAGS_PER_THEME);
-  const [themeVerdict, ...restVerdicts]: (Verdict | null)[] = await Promise.all([
-    moderateTheme({ title, description }),
-    ...seeds.map((text) => moderateStatement({ title, description }, text)),
-    ...themeTagList.map((tag) => moderateTag({ title, description }, tag)),
-  ]);
+  const checks: (() => Promise<Verdict | null>)[] = [
+    () => moderateTheme({ title, description }),
+    ...seeds.map((text) => () => moderateStatement({ title, description }, text)),
+    ...themeTagList.map((tag) => () => moderateTag({ title, description }, tag)),
+  ];
+  // 上限は実際に問い合わせる件数で数える
+  const checkRate = await checkAndRecordRate("moderation_check", await ipActor(), undefined, undefined, checks.length);
+  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  const verdicts = await moderateAll(checks);
+  if (verdicts.some((v) => v === null)) return { error: MODERATION_UNAVAILABLE };
+  const [themeVerdict, ...restVerdicts] = verdicts as Verdict[];
   const seedVerdicts = restVerdicts.slice(0, seeds.length);
   const tagVerdicts = restVerdicts.slice(seeds.length);
   // タグはセーフフィルターで隠せないので、問題なし以外は外してもらう
   const badTags = themeTagList.flatMap((tag, i) => {
     const v = tagVerdicts[i];
-    return v && v.verdict !== "ok" ? [`「${tag}」(「${v.reasons.join("」「")}」の可能性)`] : [];
+    return v.verdict !== "ok" ? [`「${tag}」(「${v.reasons.join("」「")}」の可能性)`] : [];
   });
   if (badTags.length > 0) {
     return { error: `次のタグは付けられません: ${badTags.join("、")}。外すか別のタグにしてください` };
@@ -166,18 +178,18 @@ export async function createThemeAction(
     { where: "タイトル・説明", verdict: themeVerdict },
     ...seedVerdicts.map((verdict, i) => ({ where: `最初の意見の${i + 1}つ目`, verdict })),
   ];
-  const blocked = parts.filter((p) => p.verdict?.verdict === "block");
+  const blocked = parts.filter((p) => p.verdict.verdict === "block");
   if (blocked.length > 0) {
     return {
       error:
         "次の部分は投稿できません: " +
-        blocked.map((p) => `${p.where}(「${p.verdict!.reasons.join("」「")}」の可能性)`).join("、") +
+        blocked.map((p) => `${p.where}(「${p.verdict.reasons.join("」「")}」の可能性)`).join("、") +
         "。書き直してください",
     };
   }
   if (intent === "check") {
-    const flagged = parts.filter((p) => p.verdict?.verdict === "filter");
-    return { review: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict!.reasons })) } };
+    const flagged = parts.filter((p) => p.verdict.verdict === "filter");
+    return { review: { items: flagged.map((p) => ({ where: p.where, reasons: p.verdict.reasons })) } };
   }
 
   // bot判定は最終確認後の公開(post)でだけ行う。トークンは使い捨てのため、
@@ -187,10 +199,10 @@ export async function createThemeAction(
   if (!(await verifyTurnstile(typeof turnstileToken === "string" ? turnstileToken : null))) {
     return { error: "bot対策の確認に失敗しました。再読み込みして試してください" };
   }
-  const moderationColumns = (v: Verdict | null) => ({
+  const moderationColumns = (v: Verdict) => ({
     moderation: toModerationStatus(v),
-    moderationReasons: v && v.verdict !== "ok" ? v.reasons : null,
-    moderatedAt: v ? new Date() : null,
+    moderationReasons: v.verdict !== "ok" ? v.reasons : null,
+    moderatedAt: new Date(),
   });
 
   const participantId = await getOrCreateParticipantId();
@@ -245,7 +257,7 @@ export async function createThemeAction(
 
   // X への新規テーマ告知。応答(リダイレクト)を待たせないよう after で送る。
   // 失敗分は日次 cron が拾い直す(lib/x-new-themes.ts)。
-  // 告知するのは自動チェックで問題なしと判定できたテーマだけ(未判定は判定後に cron が拾う)
+  // 告知するのは自動チェックで問題なしと判定できたテーマだけ
   if (themeVerdict?.verdict === "ok") after(() => postNewThemeById(id));
 
   redirect(`/t/${id}`);
@@ -284,13 +296,14 @@ export async function addThemeTagAction(
   if (dup) return { ok: false, error: "同じタグがすでに付いています" };
 
   // 自動チェック。タグはセーフフィルターで隠せないので、問題なし以外は追加しない。
-  // 判定APIに届かなかったときは通す(意見と同じ fail-open)。上限超過は断る(statements.ts と同じ理由)
+  // 判定できなかったときと上限超過は断る(statements.ts と同じ理由)
   const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
   if (!checkRate.ok) {
     return { ok: false, error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
   }
   const verdict = await moderateTag({ title: theme.title, description: theme.description }, tag);
-  if (verdict && verdict.verdict !== "ok") {
+  if (!verdict) return { ok: false, error: MODERATION_UNAVAILABLE };
+  if (verdict.verdict !== "ok") {
     return {
       ok: false,
       error: `このタグは追加できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)`,
