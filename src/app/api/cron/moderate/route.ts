@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { safeEqual } from "@/lib/admin-auth";
 import { moderatePending } from "@/lib/moderation-backfill";
 
-// 判定は1件0.3秒前後で、8並列なら300秒で数千件まで進む
+// 判定は1件0.3秒前後で、3並列(TPM 上限のため。moderation-backfill.ts)なら300秒で千件前後まで進む
 export const maxDuration = 300;
 
 const LIMIT_DEFAULT = 500;
