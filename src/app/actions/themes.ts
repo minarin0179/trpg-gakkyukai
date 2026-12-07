@@ -169,7 +169,7 @@ export async function createThemeAction(
   const newTags = themeTagList.filter((t) => !known.has(t));
   const ctx = { title, description };
   const ip = await ipActor();
-  // 上限は実際に問い合わせる件数で数える(預かった結果を使えたものは数えない)
+  // 上限は実際に問い合わせる件数で数える(確認票の判定を使えたものは数えない)
   const judged = await moderateForPost(
     [themeJob(ctx), ...seeds.map((text) => statementJob(ctx, text)), ...newTags.map((tag) => statementJob(ctx, tag))],
     async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
