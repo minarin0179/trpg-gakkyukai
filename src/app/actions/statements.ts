@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, ne, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db, themes, statements, votes } from "@/db";
 import { revalidateTheme } from "@/lib/revalidate";
@@ -9,6 +9,7 @@ import { ipActor } from "@/lib/request";
 import { checkAndRecordRate } from "@/lib/rate-limit";
 import { maybeRecompute } from "@/lib/recompute";
 import { findContentViolation } from "@/lib/content-filter";
+import { MODERATION_UNAVAILABLE, moderateForPost, statementJob, toModerationStatus } from "@/lib/moderation";
 import { isThemeId } from "@/lib/validate";
 import type { ActionResult, FormState } from "@/lib/action-result";
 import {
@@ -25,6 +26,8 @@ export async function createStatementAction(
 ): Promise<FormState> {
   const themeId = String(formData.get("themeId") ?? "");
   const text = String(formData.get("text") ?? "").trim();
+  // check: 自動チェックだけ行い、結果を返す(保存しない)。post: 最終確認を経た投稿
+  const intent = formData.get("intent") === "post" ? "post" : "check";
 
   if (!isThemeId(themeId)) return { error: "不正なリクエストです" };
   if (text.length < 2 || text.length > STATEMENT_MAX) {
@@ -38,7 +41,7 @@ export async function createStatementAction(
   // 未確認のままINSERTすると存在しないIDでFK違反になり、
   // 例外がerror.tsxに落ちてフォームのエラー表示にならないため
   const [targetTheme] = await db
-    .select({ id: themes.id })
+    .select({ id: themes.id, title: themes.title, description: themes.description })
     .from(themes)
     .where(and(eq(themes.id, themeId), eq(themes.status, "active")))
     .limit(1);
@@ -64,11 +67,19 @@ export async function createStatementAction(
 
   // 投票ゲート: まずほかの意見に min(5, 意見数) 件投票してから投稿できる。
   // UI側(StatementForm)が同じ条件で先に案内するので、ここに来るのは
-  // JS未動作か直接POSTのケース。レート制限より前に置き、枠を消費させない
+  // JS未動作か直接POSTのケース。レート制限より前に置き、枠を消費させない。
+  // 意見数にはセーフフィルターの対象を数えない(フィルターをオンにしている人には
+  // 投票できる意見がそのぶん少ないため)
   const [stmtCount] = await db
     .select({ n: count() })
     .from(statements)
-    .where(and(eq(statements.themeId, themeId), eq(statements.status, "visible")));
+    .where(
+      and(
+        eq(statements.themeId, themeId),
+        eq(statements.status, "visible"),
+        ne(statements.moderation, "filtered"),
+      ),
+    );
   const required = Math.min(STATEMENT_GATE_VOTES, stmtCount?.n ?? 0);
   if (required > 0) {
     const [voted] = await db
@@ -82,6 +93,37 @@ export async function createStatementAction(
     }
   }
 
+  // 自動チェック。投稿の上限より前に置き、書き直すたびに投稿の枠を消費させない
+  // (問い合わせ自体の乱用は moderation_check で別に抑える)。
+  // 判定できなかったとき(null。再試行しても API に届かない)と、問い合わせの上限を
+  // 超えたときは投稿を断る(判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
+  // 最終確認後の post でも判定を確かめる(クライアントが返す判定は信用できないため)。
+  // チェック時の判定は確認票(署名つき)で受け取るので、同じ文面なら API には問い合わせない
+  const ip = await ipActor();
+  const judged = await moderateForPost(
+    [statementJob(targetTheme, text)],
+    async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+    formData.get("moderationTicket"),
+  );
+  if (judged === "rate_limited") {
+    return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  }
+  const [verdict] = judged.verdicts;
+  if (!verdict) return { error: MODERATION_UNAVAILABLE };
+  if (verdict.verdict === "block") {
+    return {
+      error: `この内容は投稿できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)。書き直してください`,
+    };
+  }
+  if (intent === "check") {
+    return {
+      review: {
+        items: verdict.verdict === "filter" ? [{ where: "", reasons: verdict.reasons }] : [],
+        ticket: judged.ticket ?? undefined,
+      },
+    };
+  }
+
   const rate = await checkAndRecordRate("statement_create", actorHash(participantId));
   if (!rate.ok) {
     return { error: `意見の投稿は1日${RATE_LIMITS.statement_create.max}件までです` };
@@ -92,7 +134,14 @@ export async function createStatementAction(
     return { error: "この回線からの投稿が多すぎます。時間を置いてください" };
   }
 
-  await db.insert(statements).values({ themeId, text, participantId });
+  await db.insert(statements).values({
+    themeId,
+    text,
+    participantId,
+    moderation: toModerationStatus(verdict),
+    moderationReasons: verdict.verdict !== "ok" ? verdict.reasons : null,
+    moderatedAt: new Date(),
+  });
   revalidateTheme(themeId);
   return { done: true };
 }

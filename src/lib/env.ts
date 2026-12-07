@@ -57,3 +57,10 @@ export function xCredentials(): XCredentials | undefined {
   if (!apiKey || !apiSecret || !accessToken || !accessTokenSecret) return undefined;
   return { apiKey, apiSecret, accessToken, accessTokenSecret };
 }
+
+// 投稿の自動チェック(OpenAI Decisions API)と最初の意見の生成の鍵。未設定なら判定できず、
+// 投稿は「自動チェックに失敗しました」で断られる。ビルドや他のページを止めないよう、
+// STRICT環境でも例外にはしない
+export function openaiApiKey(): string | undefined {
+  return process.env.OPENAI_API_KEY || undefined;
+}

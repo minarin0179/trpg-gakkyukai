@@ -20,6 +20,7 @@ export async function loadMoreThemes(
   query?: string,
   tag?: string,
   tagMode?: "and" | "or",
+  seed?: string,
 ): Promise<ThemeWithCounts[]> {
   // tabはクライアント由来。型注釈はコンパイル時のみで実行時の保証にならないため照合する
   if (!(THEME_TABS as readonly string[]).includes(tab)) return [];
@@ -40,5 +41,6 @@ export async function loadMoreThemes(
     t,
     m,
     semanticIds,
+    typeof seed === "string" ? seed.slice(0, 32) : "",
   );
 }

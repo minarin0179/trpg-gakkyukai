@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { TopicGuidelines } from "@/components/TopicGuidelines";
 import { REMOVAL_CRITERIA } from "@/lib/rules";
 import { MAP_MIN_VOTES, RANKING } from "@/lib/config";
@@ -22,11 +23,56 @@ export default function AboutPage() {
         <TopicGuidelines />
       </section>
 
+      <section id="checks" className="scroll-mt-20">
+        <h2 className="mb-2 text-base font-semibold">投稿時の自動チェック</h2>
+        <p className="text-sm leading-relaxed text-stone-700">
+          テーマと意見は、ルールに照らした AI による自動チェックを経て、すぐに公開されます(人による事前審査はありません)。
+        </p>
+        <ul className="mt-2 list-disc pl-5 text-sm leading-relaxed text-stone-700">
+          <li>違法な表現・個人情報の暴露・法令違反に当たるものは投稿できません</li>
+          <li>
+            個人への攻撃(ほかの投稿者やテーマ作成者を揶揄するものを含む)・差別や蔑称・{""}
+            過度な性や暴力の表現に当たる可能性があるものは、投稿前に警告を表示します。{""}
+            書き直すか、そのまま投稿するかを選べます
+          </li>
+          <li>自動チェックができないとき(障害時など)は、投稿をお断りすることがあります</li>
+          <li>
+            自動チェックは、ルールに反する投稿がないことを保証するものではありません。{""}
+            見つけた場合は通報してください
+          </li>
+        </ul>
+        <p className="mt-2 text-sm leading-relaxed text-stone-700">
+          このほか、URL・メールアドレス・電話番号・SNSアカウント名・同じ文字の連打・同じテーマ内での重複は、
+          スパムと個人特定の入口を塞ぐため、内容に関わらず投稿できません。
+          特定の単語が含まれているだけで投稿を止めることはありません(「殺す」「ロスト」などは TRPG では普通に使う言葉のため)。
+        </p>
+
+        <h3 id="safe-filter" className="mt-4 mb-1 scroll-mt-20 text-sm font-semibold">
+          セーフフィルター
+        </h3>
+        <p className="text-sm leading-relaxed text-stone-700">
+          自動チェックで警告が出たうえで、そのまま投稿されたものはセーフフィルターの対象になります。
+        </p>
+        <ul className="mt-2 list-disc pl-5 text-sm leading-relaxed text-stone-700">
+          <li>
+            セーフフィルターがオンの人には、意見の一覧のほか、グループを越えて一致した意見や{""}
+            意見コンパスなどにも表示されません
+          </li>
+          <li>
+            セーフフィルターは既定でオンになっています。
+            <Link href="/themes" className="underline">
+              テーマ一覧
+            </Link>
+            の上部で切り替えられ、設定はこの端末だけに保存されます
+          </li>
+          <li>対象の投稿も投票の集計には含まれるので、オンでもオフでも集計結果は同じです</li>
+        </ul>
+      </section>
+
       <section>
         <h2 className="mb-2 text-base font-semibold">削除基準</h2>
         <p className="text-sm leading-relaxed text-stone-700">
-          テーマと意見は審査なしで即時公開されます。運営が削除するのは、通報を受けて確認した
-          次に該当するものだけです。
+          運営が投稿を削除するのは、次のルールに抵触するものだけです。
         </p>
         <ol className="mt-2 list-decimal pl-5 text-sm text-stone-700">
           {REMOVAL_CRITERIA.map((c) => (
@@ -36,12 +82,6 @@ export default function AboutPage() {
         <p className="mt-2 text-sm leading-relaxed text-stone-700">
           <strong>「不快である」「論争的である」は削除理由になりません。</strong>
           対立のある話題を扱うことが、この場所の目的だからです。
-        </p>
-        <p className="mt-2 text-sm leading-relaxed text-stone-700">
-          このほか、内容の善悪に関わらず構造で判定できるもの
-          (URL・メールアドレス・電話番号・SNSアカウント名・同一文字の連打・同一テーマ内の重複投稿)は、
-          スパムと個人特定の入口を塞ぐため投稿時に自動で弾かれます。
-          単語ベースの自動検閲は行いません(「殺す」「ロスト」等はTRPGの正当な語彙のため)。
         </p>
       </section>
 

@@ -22,9 +22,8 @@ export function ThemeCard({
   const showParticipatedDone = isParticipated && unanswered === 0;
   // 未参加(どのタブでも一貫して表示する)
   const showNotParticipated = isNotParticipated;
-  // 「意見マップあり」はテーマの性質(参加の有無に依存しない)。
   // まだマップが無いテーマでは、参加済みの人にだけ「投票が集まると出ます」と促す。
-  const showMap = theme.hasMap === true;
+  // (「意見マップあり」の印は、ほとんどのテーマに付くようになり意味が薄れたので出さない)
   const showMapPending = isParticipated && theme.hasMap === false;
 
   return (
@@ -84,13 +83,13 @@ export function ThemeCard({
           <span suppressHydrationWarning>
             {formatRelativeDate(theme.createdAt)}
           </span>
-          {showMap ? (
-            <span className="ml-1 text-emerald-700">· 意見マップあり</span>
-          ) : showMapPending ? (
+          {/* セーフフィルターの対象であることは、オフにしている人にも示さない
+              (先入観なく読めるように。オンの人には一覧から除かれている) */}
+          {showMapPending && (
             <span className="ml-1 text-stone-500">
               · 投票が集まるとマップが出ます
             </span>
-          ) : null}
+          )}
         </p>
       </Link>
       {onHide && (

@@ -2,8 +2,12 @@ import { revalidatePath } from "next/cache";
 
 // テーマに紐づくISRページをまとめて無効化する。/t/[id]/report(ISR 300s)を
 // 忘れると、削除した意見が最大5分レポートに残る
+// セーフフィルターをオフにしている人向けの版(/sf-off/t/[id]、lib/safe-filter.ts)も無効化する。
+// まだ誰も開いていない版への無効化は印を付けるだけで、生成は起きない
 export function revalidateTheme(themeId: string): void {
   revalidatePath(`/t/${themeId}`);
+  revalidatePath(`/sf-off/t/${themeId}`);
+  revalidatePath(`/sf-off/t/${themeId}/report`);
   revalidatePath(`/t/${themeId}/report`);
 }
 

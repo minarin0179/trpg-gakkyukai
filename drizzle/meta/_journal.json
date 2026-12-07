@@ -36,6 +36,13 @@
       "when": 1791383141067,
       "tag": "0004_lethal_lester",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796543572196,
+      "tag": "0005_moderation",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,8 @@ import { ThemeCard } from "./ThemeCard";
 import type { ThemeWithCounts } from "@/lib/queries";
 import { loadMoreThemes, type ThemesTab } from "@/app/themes/actions";
 import { useHiddenThemes, hideTheme, unhideTheme } from "@/lib/hidden-themes";
+import { useSafeFilter } from "@/lib/safe-filter";
+import { SafeFilterNotice } from "./SafeFilter";
 import { PARTICIPANT_COOKIE_MAX_AGE_SEC } from "@/lib/config";
 
 // ISR の一覧ページ(新着・人気・タグ)は全員共通の HTML を CDN から返すため、
@@ -72,6 +74,7 @@ export function ThemeInfiniteList({
   query,
   tag,
   tagMode,
+  seed,
   personalize = false,
 }: {
   tab: ThemesTab;
@@ -80,6 +83,8 @@ export function ThemeInfiniteList({
   query?: string;
   tag?: string;
   tagMode?: "and" | "or";
+  // ランダムタブの並びの種(続きのページも同じ並びで取るため)
+  seed?: string;
   // true なら初回分の参加者の印をクライアントで取得する(ISR の一覧ページ用)
   personalize?: boolean;
 }) {
@@ -87,6 +92,8 @@ export function ThemeInfiniteList({
   // 自分が「非表示」にしたテーマ(端末内の設定)。取得結果から除外して描く。
   // サーバー描画時は空なので、非表示のカードはハイドレーション直後に消える
   const hidden = useHiddenThemes();
+  // セーフフィルター(既定でオン)。対象のテーマはオンの間は出さない
+  const safeFilter = useSafeFilter();
   const [hasMore, setHasMore] = useState(initialItems.length === pageSize);
   const [loading, setLoading] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -121,6 +128,7 @@ export function ThemeInfiniteList({
         query,
         tag,
         tagMode,
+        seed,
       );
       offsetRef.current += next.length;
       // 取得の合間に先頭へ新テーマが増えると offset がずれて境界の項目が
@@ -135,7 +143,7 @@ export function ThemeInfiniteList({
     } finally {
       setLoading(false);
     }
-  }, [loading, hasMore, tab, pageSize, query, tag, tagMode]);
+  }, [loading, hasMore, tab, pageSize, query, tag, tagMode, seed]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -152,9 +160,10 @@ export function ThemeInfiniteList({
   }, [loadMore, hasMore]);
 
   const hiddenIds = new Set(hidden.map((h) => h.id));
-  const visible = hiddenIds.size
-    ? items.filter((t) => !hiddenIds.has(t.id))
-    : items;
+  const visible = items.filter(
+    (t) => !hiddenIds.has(t.id) && !(safeFilter && t.filtered),
+  );
+  const filteredCount = items.filter((t) => t.filtered && !hiddenIds.has(t.id)).length;
 
   return (
     <div className="flex flex-col gap-3">
@@ -170,6 +179,7 @@ export function ThemeInfiniteList({
           すべて表示しました
         </p>
       )}
+      <SafeFilterNotice count={filteredCount} noun="件のテーマ" />
       {hidden.length > 0 && (
         // 非表示にしたテーマの一覧と戻す導線。目立たせないが、必ず辿れる場所に置く
         <details className="text-xs text-stone-500">
