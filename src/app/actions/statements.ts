@@ -9,7 +9,7 @@ import { ipActor } from "@/lib/request";
 import { checkAndRecordRate } from "@/lib/rate-limit";
 import { maybeRecompute } from "@/lib/recompute";
 import { findContentViolation } from "@/lib/content-filter";
-import { MODERATION_UNAVAILABLE, moderateStatement, toModerationStatus } from "@/lib/moderation";
+import { MODERATION_UNAVAILABLE, moderateForPost, statementJob, toModerationStatus } from "@/lib/moderation";
 import { isThemeId } from "@/lib/validate";
 import type { ActionResult, FormState } from "@/lib/action-result";
 import {
@@ -97,11 +97,16 @@ export async function createStatementAction(
   // (問い合わせ自体の乱用は moderation_check で別に抑える)。
   // 判定できなかったとき(null。再試行しても API に届かない)と、問い合わせの上限を
   // 超えたときは投稿を断る(判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
-  // 最終確認後の post でも判定し直す(クライアントが返す判定は信用できないため。
-  // 判定は決定的なので、確認画面で見せた結果と同じになる)
-  const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
-  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
-  const verdict = await moderateStatement(targetTheme, text);
+  // 最終確認後の post でも判定を確かめる(クライアントが返す判定は信用できないため)。
+  // チェック時の結果をサーバー側に預かっているので、同じ文面なら API には問い合わせない
+  const ip = await ipActor();
+  const judged = await moderateForPost([statementJob(targetTheme, text)], async (n) =>
+    (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+  );
+  if (judged === "rate_limited") {
+    return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  }
+  const [verdict] = judged;
   if (!verdict) return { error: MODERATION_UNAVAILABLE };
   if (verdict.verdict === "block") {
     return {

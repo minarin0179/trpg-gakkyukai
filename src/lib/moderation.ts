@@ -4,6 +4,9 @@
 // 投稿の呼び出し側は null なら投稿を断る(fail-closed)。判定できないまま公開すると、
 // API の上限をわざと踏ませて判定を飛ばせてしまうため。
 // 「未判定(pending)」は導入前の投稿にだけ残り、日次 cron が判定する。
+import { createHash } from "node:crypto";
+import { getCache } from "@vercel/functions";
+import { mapLimit } from "./concurrency";
 import { openaiApiKey } from "./env";
 import {
   buildStatementRequest,
@@ -76,33 +79,79 @@ export function moderateStatement(
   return decide("statement", buildStatementRequest(theme, text));
 }
 
-// タグ。意見と同じ問い(テーマの文脈つき)で判定する。タグはセーフフィルターで隠す仕組みを
-// 持たないので、呼び出し側は「問題なし」以外を追加させない
-export function moderateTag(
-  theme: { title: string; description?: string | null },
-  tag: string,
-): Promise<Verdict | null> {
-  return decide("statement", buildStatementRequest(theme, tag));
-}
-
 export function moderateTheme(theme: { title: string; description?: string | null }): Promise<Verdict | null> {
   return decide("theme", buildThemeRequest(theme));
 }
 
 // 複数の判定を、同時に送る数を絞って実行する(結果は入力と同じ順)
-export async function moderateAll<T>(
-  tasks: (() => Promise<T>)[],
-  concurrency = MODERATION_CONCURRENCY,
-): Promise<T[]> {
-  const results = new Array<T>(tasks.length);
-  let next = 0;
-  async function worker() {
-    while (next < tasks.length) {
-      const i = next++;
-      results[i] = await tasks[i]();
-    }
+export function moderateAll<T>(tasks: (() => Promise<T>)[]): Promise<T[]> {
+  return mapLimit(tasks, MODERATION_CONCURRENCY);
+}
+
+// ---- 投稿時の判定(判定結果の一時保存つき) ----
+// 投稿は「投稿する」(チェック)→ 確認画面 →「公開する」(投稿)の2段階。投稿時もサーバーで
+// 判定し直すが(クライアントが返す判定は信用しない)、同じ文面をもう一度 API に問い合わせないよう、
+// チェック時の判定結果をサーバー側(Runtime Cache)に1時間預かる。鍵は API に送る問いそのもの
+// (モデル・ルール文面・テーマの文脈・本文)のハッシュなので、文面を1文字でも変えれば別の鍵になり、
+// ルールやモデルを変えれば古い結果は使われない。キャッシュはリージョンごと・ベストエフォートなので、
+// 見つからなければ判定し直すだけ(結果は同じ。費用が増えるだけで安全側)
+export type ModerationJob = { kind: ModerationKind; body: DecisionsRequest };
+
+export function themeJob(theme: { title: string; description?: string | null }): ModerationJob {
+  return { kind: "theme", body: buildThemeRequest(theme) };
+}
+// 意見とタグは同じ問い(テーマの文脈つき)で判定する
+export function statementJob(
+  theme: { title: string; description?: string | null },
+  text: string,
+): ModerationJob {
+  return { kind: "statement", body: buildStatementRequest(theme, text) };
+}
+
+const VERDICT_CACHE_NAMESPACE = "moderation";
+const VERDICT_CACHE_TTL_SEC = 60 * 60;
+
+export function verdictCacheKey(job: ModerationJob): string {
+  return createHash("sha256").update(`${job.kind}\n${JSON.stringify(job.body)}`).digest("hex");
+}
+
+async function cachedVerdict(job: ModerationJob): Promise<Verdict | null> {
+  try {
+    const v = await getCache({ namespace: VERDICT_CACHE_NAMESPACE }).get(verdictCacheKey(job));
+    return v && typeof v === "object" && "verdict" in v ? (v as Verdict) : null;
+  } catch {
+    return null;
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, worker));
+}
+
+async function storeVerdict(job: ModerationJob, v: Verdict): Promise<void> {
+  try {
+    await getCache({ namespace: VERDICT_CACHE_NAMESPACE }).set(verdictCacheKey(job), v, {
+      ttl: VERDICT_CACHE_TTL_SEC,
+    });
+  } catch {
+    // 預けられなければ、投稿時に判定し直すだけ
+  }
+}
+
+// 投稿時の判定。預かった結果が無いものだけを API に問い合わせる。
+// charge は問い合わせる件数を受け取り、回線ごとの上限(moderation_check)を数える。
+// 上限を超えたら "rate_limited"。判定できなかったものは null(呼び出し側は投稿を断る)
+export async function moderateForPost(
+  jobs: ModerationJob[],
+  charge: (calls: number) => Promise<boolean>,
+): Promise<(Verdict | null)[] | "rate_limited"> {
+  const results: (Verdict | null)[] = await Promise.all(jobs.map(cachedVerdict));
+  const misses = results.flatMap((v, i) => (v ? [] : [i]));
+  if (misses.length === 0) return results;
+  if (!(await charge(misses.length))) return "rate_limited";
+  const fresh = await moderateAll(misses.map((i) => () => decide(jobs[i].kind, jobs[i].body)));
+  await Promise.all(
+    misses.map((i, k) => {
+      results[i] = fresh[k];
+      return fresh[k] ? storeVerdict(jobs[i], fresh[k]!) : undefined;
+    }),
+  );
   return results;
 }
 

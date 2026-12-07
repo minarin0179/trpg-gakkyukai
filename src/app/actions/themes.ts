@@ -1,6 +1,6 @@
 "use server";
 
-import { and, cosineDistance, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, cosineDistance, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { after } from "next/server";
@@ -16,10 +16,9 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { findContentViolation } from "@/lib/content-filter";
 import {
   MODERATION_UNAVAILABLE,
-  moderateAll,
-  moderateStatement,
-  moderateTag,
-  moderateTheme,
+  moderateForPost,
+  statementJob,
+  themeJob,
   toModerationStatus,
   type Verdict,
 } from "@/lib/moderation";
@@ -53,6 +52,18 @@ async function similarThemesByVec(vec: number[]): Promise<{ id: string; title: s
   return near
     .filter((r) => Number(r.sim) >= THEME_SIMILAR_THRESHOLD)
     .map(({ id, title }) => ({ id, title }));
+}
+
+// 公開中のテーマにすでに付いているタグ。これらは付いたときに判定済み(導入前のものは一括判定済み)
+// なので、テーマ提案やタグ追加で選ばれても判定し直さない
+async function existingTags(tags: string[]): Promise<Set<string>> {
+  if (tags.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ tag: themeTags.tag })
+    .from(themeTags)
+    .innerJoin(themes, and(eq(themes.id, themeTags.themeId), eq(themes.status, "active")))
+    .where(inArray(themeTags.tag, tags));
+  return new Set(rows.map((r) => r.tag));
 }
 
 // テーマ提案フォームの「AIで最初の意見を生成」。結果は下書きとして入力欄に入るだけで、
@@ -140,8 +151,9 @@ export async function createThemeAction(
     return { error: "同じタイトルのテーマがすでにあります。検索して参加してみてください" };
   }
 
-  // 自動チェック(テーマ本体・最初の意見・タグ)。提案の上限より前に置き、
-  // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定し直す。
+  // 自動チェック(テーマ本体・最初の意見・新しいタグ)。提案の上限より前に置き、
+  // 書き直すたびに1日3件の枠を消費させない。最終確認後の post でも判定を確かめるが、
+  // チェック時の結果をサーバー側に預かっているので、同じ文面なら API には問い合わせない。
   // 1つでも判定できなかったときと、問い合わせの上限を超えたときは断る
   // (判定なしで通すと、わざと失敗させて判定を飛ばせてしまうため)。
   // タグ(任意)。カンマ区切りで受け取り、正規化して上限まで保存する。
@@ -153,21 +165,24 @@ export async function createThemeAction(
       .map((t) => normalizeTag(t).tag)
       .filter((t): t is string => !!t),
   )].slice(0, TAGS_PER_THEME);
-  const checks: (() => Promise<Verdict | null>)[] = [
-    () => moderateTheme({ title, description }),
-    ...seeds.map((text) => () => moderateStatement({ title, description }, text)),
-    ...themeTagList.map((tag) => () => moderateTag({ title, description }, tag)),
-  ];
-  // 上限は実際に問い合わせる件数で数える
-  const checkRate = await checkAndRecordRate("moderation_check", await ipActor(), undefined, undefined, checks.length);
-  if (!checkRate.ok) return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
-  const verdicts = await moderateAll(checks);
-  if (verdicts.some((v) => v === null)) return { error: MODERATION_UNAVAILABLE };
-  const [themeVerdict, ...restVerdicts] = verdicts as Verdict[];
+  const known = await existingTags(themeTagList);
+  const newTags = themeTagList.filter((t) => !known.has(t));
+  const ctx = { title, description };
+  const ip = await ipActor();
+  // 上限は実際に問い合わせる件数で数える(預かった結果を使えたものは数えない)
+  const judged = await moderateForPost(
+    [themeJob(ctx), ...seeds.map((text) => statementJob(ctx, text)), ...newTags.map((tag) => statementJob(ctx, tag))],
+    async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+  );
+  if (judged === "rate_limited") {
+    return { error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+  }
+  if (judged.some((v) => v === null)) return { error: MODERATION_UNAVAILABLE };
+  const [themeVerdict, ...restVerdicts] = judged as Verdict[];
   const seedVerdicts = restVerdicts.slice(0, seeds.length);
   const tagVerdicts = restVerdicts.slice(seeds.length);
   // タグはセーフフィルターで隠せないので、問題なし以外は外してもらう
-  const badTags = themeTagList.flatMap((tag, i) => {
+  const badTags = newTags.flatMap((tag, i) => {
     const v = tagVerdicts[i];
     return v.verdict !== "ok" ? [`「${tag}」(「${v.reasons.join("」「")}」の可能性)`] : [];
   });
@@ -296,18 +311,25 @@ export async function addThemeTagAction(
   if (dup) return { ok: false, error: "同じタグがすでに付いています" };
 
   // 自動チェック。タグはセーフフィルターで隠せないので、問題なし以外は追加しない。
-  // 判定できなかったときと上限超過は断る(statements.ts と同じ理由)
-  const checkRate = await checkAndRecordRate("moderation_check", await ipActor());
-  if (!checkRate.ok) {
-    return { ok: false, error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
-  }
-  const verdict = await moderateTag({ title: theme.title, description: theme.description }, tag);
-  if (!verdict) return { ok: false, error: MODERATION_UNAVAILABLE };
-  if (verdict.verdict !== "ok") {
-    return {
-      ok: false,
-      error: `このタグは追加できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)`,
-    };
+  // 判定できなかったときと上限超過は断る(statements.ts と同じ理由)。
+  // ほかの公開中のテーマにすでに付いているタグは判定済みなので、問い合わせない
+  if (!(await existingTags([tag])).has(tag)) {
+    const ip = await ipActor();
+    const judged = await moderateForPost(
+      [statementJob({ title: theme.title, description: theme.description }, tag)],
+      async (n) => (await checkAndRecordRate("moderation_check", ip, undefined, undefined, n)).ok,
+    );
+    if (judged === "rate_limited") {
+      return { ok: false, error: "この回線からの投稿の確認が多すぎます。時間を置いてから試してください" };
+    }
+    const [verdict] = judged;
+    if (!verdict) return { ok: false, error: MODERATION_UNAVAILABLE };
+    if (verdict.verdict !== "ok") {
+      return {
+        ok: false,
+        error: `このタグは追加できません(「${verdict.reasons.join("」「")}」に当たる可能性があると判定されました)`,
+      };
+    }
   }
 
   const participantId = await getOrCreateParticipantId();
