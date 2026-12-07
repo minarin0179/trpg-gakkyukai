@@ -61,8 +61,8 @@ export default function TermsPage() {
           また投稿時には、これらの基準に照らした自動チェックを行い、その結果に応じて投稿を
           受け付けない、または警告のうえセーフフィルター(利用者が表示・非表示を選べる機能)の
           対象とすることがあります。詳しい線引きは
-          <Link href="/about" className="underline">
-            ルールと仕組み
+          <Link href="/about#rules" className="underline">
+            このサイトについて(ルール)
           </Link>
           を参照してください。
         </p>
