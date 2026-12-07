@@ -76,7 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {/* 訪問者にとっての関連度順: サイト内の案内 → 運営とソース → 外部クレジット */}
           <p>
             <Link href="/about" className="underline">
-              このサイトについて
+              ルールと仕組み
             </Link>
             {" · "}
             <Link href="/terms" className="underline">

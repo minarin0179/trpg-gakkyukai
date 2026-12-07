@@ -114,8 +114,8 @@ export async function HomePageView({ safeFilter }: { safeFilter: boolean }) {
           </a>{" "}
           と同じ公開アルゴリズムを使っています。
           詳しくは
-          <Link href="/about#transparency" className="underline">
-            このサイトについて
+          <Link href="/about" className="underline">
+            ルールと仕組み
           </Link>
           へ。
         </p>
