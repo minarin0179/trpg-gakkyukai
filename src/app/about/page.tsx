@@ -18,7 +18,33 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section>
+      <section id="voting" className="scroll-mt-20">
+        <h2 className="mb-2 text-base font-semibold">投票のしかた</h2>
+        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
+          <li>賛成・反対は直感で答えてかまいません。深く考え込む必要はありません</li>
+          <li>
+            <strong>前提に賛成できない意見や、答えるのが難しい意見は「パス」で構いません。</strong>
+            パスも意見の地形を描く材料になる、意味のある回答です
+          </li>
+          <li>
+            前提そのものに異議があるときは、その視点を新しい意見として投稿すると、
+            みんなが投票できる形で議論に加わります
+          </li>
+          <li>投稿した意見とテーマは、あとから編集・削除できません。投稿前に読み直してください</li>
+        </ul>
+      </section>
+
+      <section id="map" className="scroll-mt-20">
+        <h2 className="mb-2 text-base font-semibold">意見マップの見かた</h2>
+        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
+          <li>マップの点は参加者です。近くにいる人ほど投票のパターンが似ています</li>
+          <li>マップに表示されるには一定数(標準で{MAP_MIN_VOTES}票、意見が少ないテーマではその意見数)の投票が必要です。加えて、投票の傾向がはっきりした参加者から順に表示されるため、参加が少ないうちは一部の人だけが現れます</li>
+          <li>投票の傾向が似た参加者は、自動で意見グループ(最大5つ)にまとまります</li>
+          <li>立場の違うグループのどれもが賛成した意見は「グループを越えた合意」として表示されます</li>
+        </ul>
+      </section>
+
+      <section id="topics" className="scroll-mt-20">
         <h2 className="mb-2 text-base font-semibold">テーマにできること・できないこと</h2>
         <TopicGuidelines />
       </section>
@@ -46,10 +72,10 @@ export default function AboutPage() {
           スパムと個人特定の入口を塞ぐため、内容に関わらず投稿できません。
           特定の単語が含まれているだけで投稿を止めることはありません(「殺す」「ロスト」などは TRPG では普通に使う言葉のため)。
         </p>
+      </section>
 
-        <h3 id="safe-filter" className="mt-4 mb-1 scroll-mt-20 text-sm font-semibold">
-          セーフフィルター
-        </h3>
+      <section id="safe-filter" className="scroll-mt-20">
+        <h2 className="mb-2 text-base font-semibold">セーフフィルター</h2>
         <p className="text-sm leading-relaxed text-stone-700">
           自動チェックで警告が出たうえで、そのまま投稿されたものはセーフフィルターの対象になります。
         </p>
@@ -69,7 +95,7 @@ export default function AboutPage() {
         </ul>
       </section>
 
-      <section>
+      <section id="removal" className="scroll-mt-20">
         <h2 className="mb-2 text-base font-semibold">削除基準</h2>
         <p className="text-sm leading-relaxed text-stone-700">
           運営が投稿を削除するのは、次のルールに抵触するものだけです。
@@ -85,33 +111,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section>
-        <h2 className="mb-2 text-base font-semibold">投票のしかた</h2>
-        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
-          <li>賛成・反対は直感で答えてかまいません。深く考え込む必要はありません</li>
-          <li>
-            <strong>前提に賛成できない意見や、答えるのが難しい意見は「パス」で構いません。</strong>
-            パスも意見の地形を描く材料になる、意味のある回答です
-          </li>
-          <li>
-            前提そのものに異議があるときは、その視点を新しい意見として投稿すると、
-            みんなが投票できる形で議論に加わります
-          </li>
-          <li>投稿した意見とテーマは、あとから編集・削除できません。投稿前に読み直してください</li>
-        </ul>
-      </section>
-
-      <section>
-        <h2 className="mb-2 text-base font-semibold">意見マップの見かた</h2>
-        <ul className="list-disc pl-5 text-sm leading-relaxed text-stone-700">
-          <li>マップの点は参加者です。近くにいる人ほど投票のパターンが似ています</li>
-          <li>マップに表示されるには一定数(標準で{MAP_MIN_VOTES}票、意見が少ないテーマではその意見数)の投票が必要です。加えて、投票の傾向がはっきりした参加者から順に表示されるため、参加が少ないうちは一部の人だけが現れます</li>
-          <li>投票の傾向が似た参加者は、自動で意見グループ(最大5つ)にまとまります</li>
-          <li>立場の違うグループのどれもが賛成した意見は「グループを越えた合意」として表示されます</li>
-        </ul>
-      </section>
-
-      <section>
+      <section id="privacy" className="scroll-mt-20">
         <h2 className="mb-2 text-base font-semibold">プライバシー</h2>
         <ul className="list-disc pl-5 text-sm text-stone-700">
           <li>アカウント登録はなく、氏名・メールアドレス等の個人情報は収集しません</li>
@@ -125,7 +125,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section>
+      <section id="transparency" className="scroll-mt-20">
         <h2 className="mb-2 text-base font-semibold">透明性 — アルゴリズムの詳細</h2>
         <p className="text-sm leading-relaxed text-stone-700">
           運営の裁量が結果に入り込む余地を減らす設計にしています。
