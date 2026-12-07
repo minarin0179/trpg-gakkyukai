@@ -68,7 +68,8 @@ async function existingTags(tags: string[]): Promise<Set<string>> {
 
 // テーマ提案フォームの「AIで最初の意見を生成」。結果は下書きとして入力欄に入るだけで、
 // 投稿時にはほかの初期意見と同じく自動チェックにかかる。
-// 費用の乱用はIP単位の上限で抑える。出力は意見の配列に固定しているので、汎用のAIとしては使えない
+// 費用の乱用はIP単位の上限で抑える。出力は短い文の配列(140字以内×8件)に固定し、
+// 入力も題名と説明の長さで制限しているので、汎用のAIとして使っても得るものは小さい
 export async function generateSeedsAction(
   rawTitle: string,
   rawDescription: string,

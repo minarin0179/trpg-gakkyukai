@@ -1,14 +1,14 @@
 // 未判定(moderation = 'pending')の投稿をまとめて判定する。対象は次の2つ:
 // - 自動チェックの導入前からある投稿(導入時に一括で判定し直す)
-// - 投稿時に判定APIへ届かなかった投稿(鍵の未設定・障害・問い合わせ上限)
+// - そのほか未判定のまま残ったもの(投稿時は判定できなければ断るので、通常は無い)
 // 日次 cron(/api/cron/moderate)から呼ぶ。基準は投稿時と同じ(moderation-prompt.ts)。
 //
 // 過去の投稿で「投稿不可」に当たるもの(法的リスクのある区分)は、投稿済みのため
-// 止めることはできないので、セーフフィルターの対象にしたうえで運営に件数を通知する
-// (内容の確認と削除は /admin の通報と同じ手順で行う)。
+// 止めることはできないので、セーフフィルターの対象にしたうえで、自動チェックからの通報として
+// 管理ページの通報キューに入れ、運営に通知する(確認と削除は通常の通報と同じ手順で行う)。
 import { getCache } from "@vercel/functions";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { db, themes, statements } from "@/db";
+import { db, themes, statements, reports } from "@/db";
 import { moderateStatement, moderateTheme, type Verdict } from "./moderation";
 import { notifyAdmin } from "./notify";
 import { revalidateTheme, revalidateThemeLists } from "./revalidate";
@@ -110,6 +110,13 @@ export async function moderatePending(limit: number, deadline: number): Promise<
         touchedThemes.add(j.themeId);
         if (v.verdict === "block") blockLevel++;
       }
+      if (v.verdict === "block") {
+        await db.insert(reports).values({
+          targetType: j.kind,
+          targetId: String(j.id),
+          reason: `【自動チェック】投稿不可に当たる可能性(${v.reasons.join("・")})`,
+        });
+      }
       if (j.kind === "theme") {
         await db.update(themes).set(columnsFor(v)).where(eq(themes.id, j.id));
       } else {
@@ -131,7 +138,7 @@ export async function moderatePending(limit: number, deadline: number): Promise<
   if (blockLevel > 0) {
     // 通知には投稿内容を含めない(notify.ts の方針)。中身は DB で確認する
     await notifyAdmin(
-      `自動チェック: 既存の投稿のうち${blockLevel}件が「投稿不可」相当(違法な表現・個人情報・法令違反)と判定され、セーフフィルターの対象にしました。内容を確認してください。`,
+      `🔔 自動チェック: 既存の投稿のうち${blockLevel}件が「投稿不可」相当(違法な表現・個人情報・法令違反)と判定されました。セーフフィルターの対象にし、通報として管理ページに追加しました。確認してください`,
     );
   }
 

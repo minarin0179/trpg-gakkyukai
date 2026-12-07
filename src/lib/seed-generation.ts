@@ -61,7 +61,7 @@ export async function generateSeeds(
         input: buildSeedInput(theme),
         reasoning: { effort: "low" },
         max_output_tokens: 2000,
-        // 出力を「意見の配列」に固定する(入力に別の指示が書かれていても、意見の形でしか返らない)
+        // 出力を「文字列の配列」に固定する(入力に別の指示が書かれていても、短い文の配列の形でしか返らない)
         text: {
           format: {
             type: "json_schema",
